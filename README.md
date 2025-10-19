@@ -1,89 +1,122 @@
-# Micro-SaaS de Gestión de Facturas en PDF
+# 🧾 PDF Invoice Management Micro-SaaS
 
-Este proyecto es un micro-SaaS para subir facturas en PDF y extraer automáticamente información clave (fecha, importe, proveedor, IVA).  
-Actualmente la extracción de datos está preparada para integrarse con AWS Textract, pero se puede usar un mock mientras la cuenta AWS no esté activa.
+This project is a **Micro-SaaS** that allows users to upload invoice PDFs and automatically extract key information such as **date**, **amount**, **supplier**, and **VAT**.  
+It integrates with **AWS Textract** for OCR and **S3** for file storage, and can use mocks for local development without AWS access.
 
 ---
 
-## 🗂 Estructura del proyecto
-micro-saas-facturas/
-├─ frontend/        # Aplicación Next.js con React y TailwindCSS
+## 🗂 Project Structure
+micro-saas-invoices/
+├─ frontend/             # Next.js app with React and TailwindCSS
 ├─ backend/
-    ├─ index.js           # Punto de entrada del servidor
-    ├─ routes/
-    │   └─ upload.js      # Rutas relacionadas con subida de PDFs
-    ├─ services/
-    │   └─ textractService.js  # Funciones que usan AWS Textract
-    ├─ middleware/
-    │   └─ uploadMiddleware.js # Configuración de Multer
-    ├─ uploads/           # Carpeta donde se guardan los PDFs
-    ├─ .env
-    └─ package.json
-├─ infra/           # Infraestructura (opcional: scripts, Terraform, etc.)
-├─ .gitignore       # Archivos y carpetas a ignorar por Git
-├─ README.md        # Este archivo
+│   ├─ index.js                # Server entry point
+│   ├─ routes/
+│   │   └─ upload.js           # PDF upload routes
+│   ├─ services/
+│   │   └─ textractService.js  # AWS Textract integration
+│   ├─ middleware/
+│   │   └─ uploadMiddleware.js # Multer configuration
+│   ├─ utils/
+│   │   └─ pdfConverter.js     # PDF to image conversion utilities
+│   ├─ uploads/                # Temporary PDF storage
+│   ├─ .env
+│   └─ package.json
+├─ infra/                # Optional: infrastructure scripts (e.g., Terraform)
+├─ .gitignore
+└─ README.md
 
 ---
 
-## ⚙️ Tecnologías utilizadas
+## ⚙️ Technologies Used
 
-- **Frontend:** Next.js 14, React, TypeScript, TailwindCSS  
-- **Backend:** Node.js, Express, Multer  
-- **Servicios Cloud:** AWS Textract (pendiente de activación), S3 (opcional)  
+### **Frontend**
+- Next.js 14  
+- React + TypeScript  
+- TailwindCSS  
+
+### **Backend**
+- Node.js + Express  
+- Multer for file uploads  
+- Jest for unit testing  
+
+### **Cloud Services**
+- AWS Textract (text extraction)  
+- AWS S3 (PDF storage)  
 
 ---
 
-## 🚀 Instalación y ejecución
+## 🚀 Setup & Execution
 
-### Backend
+### 🧩 Backend
 
-1. Entrar en la carpeta `backend`:
+1. Navigate to the backend directory:
    ```bash
    cd backend
 
-2.	Instalar dependencias:
+2. Install dependencies:
    npm install
 
-3.	Crear un archivo .env con las credenciales AWS (temporalmente puede usarse un mock):
-AWS_ACCESS_KEY_ID=TU_ACCESS_KEY
-AWS_SECRET_ACCESS_KEY=TU_SECRET_KEY
+3.	Create a .env file with your AWS credentials:
+AWS_ACCESS_KEY_ID=YOUR_ACCESS_KEY
+AWS_SECRET_ACCESS_KEY=YOUR_SECRET_KEY
 AWS_REGION=eu-west-1
+AWS_BUCKET=your-s3-bucket-name
 
-4.	Ejecutar el servidor:
+4.	Run the backend server:
     node index.js
-El backend correrá en http://localhost:3001.
+The backend will be available at: http://localhost:3001
 
-### Frontend
-1.	Entrar en la carpeta frontend:
+### 💻 Frontend
+1.	Navigate to the frontend directory:
     cd frontend
 
-2.	Instalar dependencias:
+2.	Install dependencies:
     npm install
 
-3.	Ejecutar la app:
+3.	Start the app:
     npm run dev
-La app correrá en http://localhost:3000.
+The frontend will be available at: http://localhost:3000
 
 -----
 
-📂 Uso
-	1.	Abrir la app en el navegador (localhost:3000).
-	2.	Subir un PDF de factura mediante el formulario.
-	3.	Actualmente, se muestra un mock de procesamiento. Más adelante, se integrará AWS Textract para extraer los datos automáticamente.
+### 📂 How to Use
+1.	Open the app in your browser at http://localhost:3000.
+2.	Upload an invoice PDF using the form.
+3.	The backend processes the file using AWS Textract.
+4.	The extracted text is displayed directly in the UI.
+5.	Temporary image files used during processing are automatically deleted.
 
 ⸻
 
-🔜 Próximos pasos
-	•	Integrar Textract para extraer automáticamente:
-	•	Fecha de factura
-	•	Importe total
-	•	IVA
-	•	Proveedor
-	•	Guardar los datos extraídos en una base de datos (PostgreSQL o DynamoDB).
-	•	Añadir autenticación de usuario y dashboard de facturas.
+### 🧪 Running Tests
+
+Unit and integration tests are managed with Jest and Supertest.
+
+Run all tests from the backend folder:
+    npm test
+
+Example test coverage:
+	•	pdfConverter → ensures PDFs are correctly converted to temporary images.
+	•	uploadRouter → verifies /upload endpoint returns expected responses.
+	•	textractService → mocks AWS Textract to test extraction logic safely.
 
 ⸻
 
-📝 Notas
-	•	No subir nunca tu archivo .env al repositorio.
-	•	Para el desarrollo local, puedes usar un mock de Textract para pruebas sin necesidad de la cuenta AWS activa.
+### 🧠 Next Steps
+	•	Improve AWS Textract data extraction for:
+	•	Invoice date
+	•	Total amount
+	•	VAT
+	•	Supplier name
+	•	Store extracted data in a database (PostgreSQL or DynamoDB).
+	•	Add user authentication and invoice dashboard.
+	•	Implement CI/CD pipeline with GitHub Actions.
+	•	Deploy to AWS (Elastic Beanstalk, ECS, or Lambda).
+
+⸻
+
+### 🧩 Notes
+	•	Never commit your .env file to version control.
+	•	You can mock AWS Textract locally during development.
+	•	Temporary images are created and deleted automatically after use.
+	•	The project uses AWS SDK v2, which is being migrated to v3 for long-term maintenance.
