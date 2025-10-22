@@ -1,7 +1,7 @@
 # 🧾 PDF Invoice Management Micro-SaaS
 
 This project is a **Micro-SaaS** that allows users to upload invoice PDFs and automatically extract key information such as **date**, **amount**, **supplier**, and **VAT**.  
-It integrates with **AWS Textract** for OCR and **S3** for file storage, and can use mocks for local development without AWS access.
+It integrates **AWS Textract** for OCR, **S3** for file storage, and **Llama 3 (Ollama)** or **OpenAI GPT** for intelligent invoice parsing.
 
 ---
 
@@ -11,17 +11,18 @@ micro-saas-invoices/
 ├─ backend/
 │   ├─ index.js                # Server entry point
 │   ├─ routes/
-│   │   └─ upload.js           # PDF upload routes
+│   │   └─ upload.js           # PDF & image upload routes
 │   ├─ services/
-│   │   └─ textractService.js  # AWS Textract integration
+│   │   └─ textractService.js  # AWS Textract integration (OCR)
 │   ├─ middleware/
 │   │   └─ uploadMiddleware.js # Multer configuration
 │   ├─ utils/
-│   │   └─ pdfConverter.js     # PDF to image conversion utilities
+│   │   ├─ pdfConverter.js     # PDF → image conversion utilities
+│   │   └─ llmParser.js        # Uses Llama 3 or GPT to extract structured data
 │   ├─ uploads/                # Temporary PDF storage
 │   ├─ .env
 │   └─ package.json
-├─ infra/                # Optional: infrastructure scripts (e.g., Terraform)
+├─ infra/                # Optional: infrastructure scripts (Terraform, etc.)
 ├─ .gitignore
 └─ README.md
 
@@ -36,12 +37,14 @@ micro-saas-invoices/
 
 ### **Backend**
 - Node.js + Express  
+- AWS SDK v3  
 - Multer for file uploads  
-- Jest for unit testing  
+- Jest + Supertest for testing  
+- Llama 3 (via Ollama) or OpenAI for invoice parsing
 
 ### **Cloud Services**
-- AWS Textract (text extraction)  
-- AWS S3 (PDF storage)  
+- AWS Textract (OCR text extraction)  
+- AWS S3 (PDF & image storage)
 
 ---
 
@@ -62,6 +65,11 @@ AWS_SECRET_ACCESS_KEY=YOUR_SECRET_KEY
 AWS_REGION=eu-west-1
 AWS_BUCKET=your-s3-bucket-name
 
+# LLM configuration
+LLM_PROVIDER=ollama      # or "openai"
+OLLAMA_HOST=http://localhost:11434
+OPENAI_API_KEY=your_openai_key_if_used
+
 4.	Run the backend server:
     node index.js
 The backend will be available at: http://localhost:3001
@@ -77,14 +85,40 @@ The backend will be available at: http://localhost:3001
     npm run dev
 The frontend will be available at: http://localhost:3000
 
+### 📱 Accessing from Another Device
+
+You can access your frontend from any device on the same Wi-Fi network:
+1.	Find your local IP:
+ipconfig getifaddr en0
+
+2.	Start Next.js listening on all interfaces:
+npm run dev -- -H 0.0.0.0
+
+3. Visit from another device
+http://192.168.1.45:3000
+
+4.	Update the backend URL in your frontend (page.tsx):
+const res = await axios.post('http://192.168.1.45:3001/upload', formData, {
+  headers: { 'Content-Type': 'multipart/form-data' },
+});
+
 -----
 
 ### 📂 How to Use
-1.	Open the app in your browser at http://localhost:3000.
-2.	Upload an invoice PDF using the form.
-3.	The backend processes the file using AWS Textract.
-4.	The extracted text is displayed directly in the UI.
-5.	Temporary image files used during processing are automatically deleted.
+1.	Upload a PDF or image (JPG, PNG) of an invoice.
+2.	The backend:
+•	Uploads it to S3.
+•	Extracts text using AWS Textract (OCR).
+•	Passes that text to Llama 3 (or OpenAI GPT) for smart parsing.
+3.	The LLM returns structured JSON:
+    {
+        "proveedor": "ACME S.L.",
+        "numeroFactura": "F-2024-003",
+        "fecha": "2024-03-12",
+        "importeTotal": "1320.50",
+        "iva": "21",
+        "moneda": "EUR"
+    }
 
 ⸻
 
@@ -103,20 +137,18 @@ Example test coverage:
 ⸻
 
 ### 🧠 Next Steps
-	•	Improve AWS Textract data extraction for:
-	•	Invoice date
-	•	Total amount
-	•	VAT
-	•	Supplier name
-	•	Store extracted data in a database (PostgreSQL or DynamoDB).
+	•	Enhance LLM prompts for better accuracy across invoice formats.
+	•	Add automatic confidence scoring and fallback parsing.
+	•	Store structured invoice data in a database (PostgreSQL or DynamoDB).
 	•	Add user authentication and invoice dashboard.
-	•	Implement CI/CD pipeline with GitHub Actions.
+	•	CI/CD pipeline with GitHub Actions.
 	•	Deploy to AWS (Elastic Beanstalk, ECS, or Lambda).
 
 ⸻
 
 ### 🧩 Notes
-	•	Never commit your .env file to version control.
-	•	You can mock AWS Textract locally during development.
-	•	Temporary images are created and deleted automatically after use.
-	•	The project uses AWS SDK v2, which is being migrated to v3 for long-term maintenance.
+	•	Never commit your .env file.
+	•	AWS SDK has been upgraded to v3 for long-term support.
+	•	Temporary image files are created and automatically deleted after processing.
+	•	Supports both PDFs and images (JPG/PNG) for maximum compatibility.
+	•	Llama 3 (via Ollama) runs fully locally for privacy-friendly parsing.

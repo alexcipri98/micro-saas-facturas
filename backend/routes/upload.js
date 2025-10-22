@@ -1,33 +1,51 @@
 /**
  * @fileoverview
- * Express router that handles PDF upload and text extraction using AWS Textract.
- * Validates file input, stores temporarily, and returns the extracted text.
+ * Express router that handles PDF or image uploads and text extraction via AWS Textract.
+ * After OCR, it uses an LLM (Llama 3 or OpenAI) to parse the invoice data semantically.
  */
 
 const express = require('express');
 const path = require('path');
 const upload = require('../middleware/uploadMiddleware');
-const { processPDF } = require('../services/textractService');
+const { processDocument } = require('../services/textractService');
+const { parseInvoiceWithLLM } = require('../utils/llmParser');
 
 const router = express.Router();
 
 /**
  * @route POST /upload
- * @desc Uploads a PDF file, processes it through AWS Textract,
- *       and returns the extracted text as JSON.
+ * @desc Uploads a PDF or image, extracts text with AWS Textract,
+ *       then parses the text with an LLM to return structured data.
  */
 router.post('/', upload.single('file'), async (req, res) => {
   if (!req.file) {
-    return res.status(400).json({ message: 'File not received.' });
+    return res.status(400).json({ message: 'No file received.' });
   }
 
   const filePath = path.join(__dirname, '../uploads', req.file.filename);
-  const text = await processPDF(filePath);
 
-  if (text) {
-    res.json({ message: 'PDF processed successfully.', text });
-  } else {
-    res.status(500).json({ message: 'Error processing the PDF.' });
+  try {
+    console.log(`📂 Processing file: ${req.file.originalname}`);
+
+    // Step 1️⃣ - Extract raw text using AWS Textract
+    const rawText = await processDocument(filePath);
+    if (!rawText) {
+      throw new Error('Failed to extract text from document.');
+    }
+
+    // Step 2️⃣ - Parse structured invoice data using LLM
+    const parsedData = await parseInvoiceWithLLM(rawText);
+
+    // Step 3️⃣ - Send back structured and raw text
+    res.json({
+      message: '✅ Invoice processed successfully.',
+      data: parsedData,
+      rawText
+    });
+
+  } catch (err) {
+    console.error('❌ Error in /upload:', err);
+    res.status(500).json({ message: 'Error processing the document.', error: err.message });
   }
 });
 

@@ -10,11 +10,13 @@
   "license": "ISC",
   "description": "",
   "dependencies": {
-    "aws-sdk": "^2.1692.0",
+    "@aws-sdk/client-s3": "^3.705.0",
+    "@aws-sdk/client-textract": "^3.705.0",
     "cors": "^2.8.5",
     "dotenv": "^17.2.3",
     "express": "^5.1.0",
     "multer": "^2.0.2",
+    "openai": "^6.6.0",
     "pdf2pic": "^3.2.0"
   },
   "devDependencies": {

@@ -1,19 +1,21 @@
 /**
  * @fileoverview
- * Service that handles text extraction from PDF files using AWS Textract.
- * It supports both direct PDF analysis and a fallback mechanism that converts
+ * Service that handles text extraction from PDF and image files using AWS Textract (SDK v3).
+ * It supports direct PDF or image analysis and a fallback mechanism that converts
  * unsupported PDFs into images before processing.
  */
 
-const AWS = require('aws-sdk');
 const fs = require('fs');
 const path = require('path');
 const { convertPDFToImages } = require('../utils/pdfConverter');
 
-// AWS configuration
-AWS.config.update({ region: process.env.AWS_REGION });
-const textract = new AWS.Textract();
-const s3 = new AWS.S3();
+// 🧩 AWS SDK v3 imports
+const { S3Client, PutObjectCommand } = require('@aws-sdk/client-s3');
+const { TextractClient, DetectDocumentTextCommand } = require('@aws-sdk/client-textract');
+
+// AWS clients configuration
+const s3 = new S3Client({ region: process.env.AWS_REGION });
+const textract = new TextractClient({ region: process.env.AWS_REGION });
 
 /**
  * Uploads a file to an S3 bucket.
@@ -22,11 +24,13 @@ const s3 = new AWS.S3();
  */
 async function uploadToS3(filePath) {
   const key = 'uploads/' + path.basename(filePath);
-  await s3.upload({
+  const uploadParams = {
     Bucket: process.env.AWS_BUCKET,
     Key: key,
     Body: fs.readFileSync(filePath),
-  }).promise();
+  };
+
+  await s3.send(new PutObjectCommand(uploadParams));
   console.log(`✅ Uploaded to S3: s3://${process.env.AWS_BUCKET}/${key}`);
   return key;
 }
@@ -37,7 +41,9 @@ async function uploadToS3(filePath) {
  * @returns {Promise<string>} Extracted text content.
  */
 async function processWithTextract(params) {
-  const data = await textract.detectDocumentText(params).promise();
+  const command = new DetectDocumentTextCommand(params);
+  const data = await textract.send(command);
+
   return data.Blocks
     .filter(b => b.BlockType === 'LINE')
     .map(b => b.Text)
@@ -45,14 +51,28 @@ async function processWithTextract(params) {
 }
 
 /**
- * Processes a PDF file by first attempting to extract text directly.
- * If the document is not supported, it converts the PDF into images
- * and retries the extraction on each page.
- * @param {string} filePath - Path to the PDF file.
+ * Processes any supported document (PDF or image).
+ * - For images: runs Textract directly on bytes.
+ * - For PDFs: runs Textract via S3 and falls back to image conversion if needed.
+ * @param {string} filePath - Path to the uploaded file.
  * @returns {Promise<string|null>} Extracted text or null if processing fails.
  */
-async function processPDF(filePath) {
+async function processDocument(filePath) {
+  const ext = path.extname(filePath).toLowerCase();
+
   try {
+    // 🖼 IMAGE HANDLING (JPG, PNG)
+    if (['.jpg', '.jpeg', '.png'].includes(ext)) {
+      console.log('🖼 Detected image file, processing directly with Textract...');
+      const bytes = fs.readFileSync(filePath);
+      const params = { Document: { Bytes: bytes } };
+      const text = await processWithTextract(params);
+      console.log('✅ Text extracted directly from image');
+      return text;
+    }
+
+    // 📄 PDF HANDLING
+    console.log('📄 Detected PDF file');
     const fileBytes = fs.readFileSync(filePath);
     console.log('File size:', fileBytes.length);
 
@@ -72,8 +92,10 @@ async function processPDF(filePath) {
     const text = await processWithTextract(params);
     console.log('✅ Text extracted directly from PDF');
     return text;
+
   } catch (err) {
-    if (err.code === 'UnsupportedDocumentException') {
+    // 3️⃣ Fallback: reconvert PDF to images if needed
+    if (err.name === 'UnsupportedDocumentException' || err.name === 'InvalidPdfException') {
       console.warn('⚠️ Unsupported PDF detected, converting to images...');
       const images = await convertPDFToImages(filePath);
 
@@ -88,25 +110,19 @@ async function processPDF(filePath) {
 
       // 🧹 Clean up temporary images
       for (const img of images) {
-        try {
-          fs.unlinkSync(img);
-        } catch (e) {
-          console.warn(`⚠️ Could not delete temp image: ${img}`, e.message);
-        }
+        try { fs.unlinkSync(img); } 
+        catch (e) { console.warn(`⚠️ Could not delete temp image: ${img}`, e.message); }
       }
-      try {
-        fs.rmdirSync(path.dirname(images[0]));
-      } catch (e) {
-        console.warn(`⚠️ Could not remove temp dir:`, e.message);
-      }
+      try { fs.rmdirSync(path.dirname(images[0])); } 
+      catch (e) { console.warn(`⚠️ Could not remove temp dir:`, e.message); }
 
       console.log('✅ Text extracted from converted PDF');
       return finalText.trim();
     }
 
-    console.error('❌ Error processing PDF:', err);
+    console.error('❌ Error processing document:', err);
     return null;
   }
 }
 
-module.exports = { processPDF };
+module.exports = { processDocument };

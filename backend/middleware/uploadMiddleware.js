@@ -33,8 +33,9 @@ const storage = multer.diskStorage({
 const upload = multer({
   storage,
   fileFilter: (req, file, cb) => {
-    if (path.extname(file.originalname).toLowerCase() !== '.pdf') {
-      return cb(new Error('Only PDF files are allowed.'));
+    const allowedExts = ['.pdf', '.jpg', '.jpeg', '.png'];
+    if (!allowedExts.includes(path.extname(file.originalname).toLowerCase())) {
+      return cb(new Error('Only PDF, JPG or PNG files are allowed.'));
     }
     cb(null, true);
   },
