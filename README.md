@@ -1,50 +1,116 @@
-# 🧾 PDF Invoice Management Micro-SaaS
+# 🧾 PDF Invoice Management Micro-SaaS (Facturalix)
 
-This project is a **Micro-SaaS** that allows users to upload invoice PDFs and automatically extract key information such as **date**, **amount**, **supplier**, and **VAT**.  
-It integrates **AWS Textract** for OCR, **S3** for file storage, and **Llama 3 (Ollama)** or **OpenAI GPT** for intelligent invoice parsing.
+Facturalix is a serverless Micro-SaaS designed to automatically receive, process, and extract key data from invoices sent by email.
+It integrates AWS SES, S3, Lambda, EC2, Supabase, Textract, and Llama 3 (Ollama) to provide an end-to-end automated invoice ingestion and analysis system.
+
+---
+
+## 🧩 System Overview
+
+Each client is assigned a unique inbound email address, such as:
+    client1@inbound.facturalix.com
+    empresaX@inbound.facturalix.com
+
+When an email is received:
+1.	Amazon SES captures the email and stores it as a .eml file in S3.
+2.	A new-file event triggers the Lambda function ProcessIncomingInvoice.
+3.	Lambda:
+    •	Parses the email with mailparser.
+    •	Extracts PDFs or image attachments.
+    •	Detects the client alias (e.g. client1).
+    •	Sends each attachment to the backend via HTTP POST.
+4.	The backend (running on EC2) uploads the file to S3, extracts text with AWS Textract, analyzes it with Llama 3, and saves structured data in Supabase using Prisma ORM.
 
 ---
 
 ## 🗂 Project Structure
 micro-saas-invoices/
+micro-saas-invoices/
 ├─ frontend/             # Next.js app with React and TailwindCSS
 ├─ backend/
-│   ├─ index.js                # Server entry point
+│   ├─ index.js                # Express server entry point
 │   ├─ routes/
 │   │   └─ upload.js           # PDF & image upload routes
 │   ├─ services/
-│   │   └─ textractService.js  # AWS Textract integration (OCR)
-│   ├─ middleware/
-│   │   └─ uploadMiddleware.js # Multer configuration
+│   │   ├─ textractService.js  # AWS Textract integration (OCR)
+│   │   └─ invoiceService.js   # Supabase + Prisma logic
 │   ├─ utils/
 │   │   ├─ pdfConverter.js     # PDF → image conversion utilities
-│   │   └─ llmParser.js        # Uses Llama 3 or GPT to extract structured data
+│   │   └─ llmParser.js        # Uses Llama 3 or GPT for parsing
+│   ├─ prisma/
+│   │   └─ schema.prisma       # Database schema (Client, Invoice, User)
+│   ├─ scripts/
+│   │   └─ createClient.js     # Script to create clients in the DB
 │   ├─ uploads/                # Temporary PDF storage
 │   ├─ .env
 │   └─ package.json
-├─ infra/                # Optional: infrastructure scripts (Terraform, etc.)
-├─ .gitignore
+├─ infra/                # AWS infrastructure (SES, S3, Lambda)
 └─ README.md
+
+---
+
+## 🧠 Data Model (Prisma)
+model Client {
+  id        Int       @id @default(autoincrement())
+  name      String?
+  email     String    @unique
+  alias     String    @unique
+  domain    String?
+  createdAt DateTime  @default(now())
+  invoices  Invoice[]
+  users     User[]
+}
+
+model Invoice {
+  id             Int       @id @default(autoincrement())
+  clientId       Int
+  proveedor      String?
+  numeroFactura  String?
+  fecha          DateTime?
+  importeTotal   Decimal?  @db.Decimal(12,2)
+  iva            Decimal?  @db.Decimal(5,2)
+  moneda         String?   @default("EUR")
+  s3Url          String?
+  extractedText  String?
+  modelUsed      String    @default("llama3")
+  createdAt      DateTime  @default(now())
+  client         Client    @relation(fields: [clientId], references: [id])
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  clientId     Int?
+  email        String   @unique
+  passwordHash String
+  role         String   @default("user")
+  createdAt    DateTime @default(now())
+  client       Client?  @relation(fields: [clientId], references: [id])
+}
 
 ---
 
 ## ⚙️ Technologies Used
 
-### **Frontend**
-- Next.js 14  
-- React + TypeScript  
-- TailwindCSS  
+Frontend
+	•	Next.js 14
+	•	React + TypeScript
+	•	TailwindCSS
 
-### **Backend**
-- Node.js + Express  
-- AWS SDK v3  
-- Multer for file uploads  
-- Jest + Supertest for testing  
-- Llama 3 (via Ollama) or OpenAI for invoice parsing
+Backend
+	•	Node.js + Express
+	•	AWS SDK v3
+	•	Multer for file uploads
+	•	Prisma ORM
+	•	Supabase (PostgreSQL)
+	•	Llama 3 (via Ollama) or OpenAI GPT
 
-### **Cloud Services**
-- AWS Textract (OCR text extraction)  
-- AWS S3 (PDF & image storage)
+Cloud Services
+	•	Amazon SES → email intake
+	•	Amazon S3 → raw .eml & invoice storage
+	•	AWS Lambda → serverless event handler
+	•	AWS Textract → OCR text extraction
+	•	Amazon CloudWatch → logging and metrics
+	•	EC2 → backend runtime
 
 ---
 
@@ -60,10 +126,36 @@ micro-saas-invoices/
    npm install
 
 3.	Create a .env file with your AWS credentials:
-AWS_ACCESS_KEY_ID=YOUR_ACCESS_KEY
-AWS_SECRET_ACCESS_KEY=YOUR_SECRET_KEY
+AWS_ACCESS_KEY_ID=your_access_key
+AWS_SECRET_ACCESS_KEY=your_secret_key
 AWS_REGION=eu-west-1
-AWS_BUCKET=your-s3-bucket-name
+AWS_BUCKET=micro-saas-facturas-alex-euwest1
+BACKEND_URL=http://your-ec2-ip:3001/upload
+DATABASE_URL=postgresql://postgres.<id>:<password>@aws-1-eu-west-1.pooler.supabase.com:5432/postgres
+
+4. Run the backend:
+	node index.js
+Backend runs on: http://localhost:3001
+
+## 💻 Frontend
+1.	Navigate to frontend:
+    cd frontend
+    npm install
+    npm run dev
+
+You can access it from another device in your network:
+    ipconfig getifaddr en0
+    npm run dev -- -H 0.0.0.0
+Then update the backend endpoint inside your frontend upload component.
+
+## ☁️ AWS Deployment Summary
+	•	Lambda Role: read from S3 + write to CloudWatch
+	•	Buckets:
+	•	facturalix-incoming-mails → incoming .eml
+	•	micro-saas-facturas-alex-euwest1 → processed PDFs
+	•	EC2: Ubuntu 22.04, backend on port 3001
+	•	Supabase: PostgreSQL managed DB
+	•	Frontend: optional Next.js client for upload testing
 
 # LLM configuration
 LLM_PROVIDER=ollama      # or "openai"
@@ -73,17 +165,6 @@ OPENAI_API_KEY=your_openai_key_if_used
 4.	Run the backend server:
     node index.js
 The backend will be available at: http://localhost:3001
-
-### 💻 Frontend
-1.	Navigate to the frontend directory:
-    cd frontend
-
-2.	Install dependencies:
-    npm install
-
-3.	Start the app:
-    npm run dev
-The frontend will be available at: http://localhost:3000
 
 ### 📱 Accessing from Another Device
 
@@ -135,6 +216,28 @@ Example test coverage:
 	•	textractService → mocks AWS Textract to test extraction logic safely.
 
 ⸻
+
+### 🧰 Maintenance
+	•	Restart EC2 backend manually:
+        ssh -i key.pem ubuntu@<ec2-ip>
+        cd ~/micro-saas-facturas/backend
+        node index.js
+    •	Monitor Lambda in CloudWatch
+	•	Verify DB with psql or npx prisma db pull
+	•	Check incoming emails in facturalix-incoming-mails bucket
+	•	Ensure IAM permissions for S3 + logs
+
+⸻
+
+### 🗺 Roadmap
+	1.	Deploy Llama 3 on GPU EC2 with a private API
+	2.	Add client authentication and registration
+	3.	Build an admin dashboard
+	4.	Automate Lambda deployments with GitHub Actions
+	5.	Add centralized logging and cost alerts
+	6.	Expand alias management for business clients
+
+----
 
 ### 🧠 Next Steps
 	•	Enhance LLM prompts for better accuracy across invoice formats.

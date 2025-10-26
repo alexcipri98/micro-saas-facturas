@@ -9,7 +9,7 @@ const path = require('path');
 const upload = require('../middleware/uploadMiddleware');
 const { processDocument } = require('../services/textractService');
 const { parseInvoiceWithLLM } = require('../utils/llmParser');
-
+const { saveInvoice } = require('../services/invoiceService.js')
 const router = express.Router();
 
 /**
@@ -38,16 +38,21 @@ router.post('/', upload.single('file'), async (req, res) => {
     // Step 2️⃣ - Parse structured invoice data using LLM
     const parsedData = await parseInvoiceWithLLM(rawText);
 
-    // Step 3️⃣ - Send back structured and raw text
+    // Paso 3️⃣ - Determinar el alias del cliente desde el email
+    const clientAlias = req.body.clientAlias || "facturas"; // ⚙️ Ajusta según tu lógica
+
+    // Paso 4️⃣ - Guardar factura en la base de datos
+    const s3Url = `s3://${process.env.AWS_BUCKET}/uploads/${req.file.filename}`;
+    const invoice = await saveInvoice(parsedData, clientAlias, s3Url, rawText);
+
     res.json({
-      message: '✅ Invoice processed successfully.',
-      data: parsedData,
-      rawText
+      message: "✅ Invoice processed and saved successfully.",
+      data: invoice,
     });
 
   } catch (err) {
-    console.error('❌ Error in /upload:', err);
-    res.status(500).json({ message: 'Error processing the document.', error: err.message });
+    console.error("❌ Error in /upload:", err);
+    res.status(500).json({ message: "Error processing document.", error: err.message });
   }
 });
 
