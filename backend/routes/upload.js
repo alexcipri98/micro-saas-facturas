@@ -18,6 +18,8 @@ const router = express.Router();
  *       then parses the text with an LLM to return structured data.
  */
 router.post('/', upload.single('file'), async (req, res) => {
+  const clientId = req.body.clientId || 'desconocido';
+  console.log(`📩 Procesando factura para cliente: ${clientId}`);
   if (!req.file) {
     return res.status(400).json({ message: 'No file received.' });
   }

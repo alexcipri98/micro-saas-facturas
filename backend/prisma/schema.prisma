@@ -1,0 +1,56 @@
+// prisma/schema.prisma
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Cliente/empresa
+model Client {
+  id            Int       @id @default(autoincrement())
+  name          String?
+  /// Email “propietario” o de contacto del cliente (único)
+  email         String    @unique
+  /// Alias único que se usa desde el destinatario del correo: ej. 'cliente1' en cliente1@inbound.facturalix.com
+  alias         String    @unique
+  domain        String?   // opcional
+  createdAt     DateTime  @default(now())
+  invoices      Invoice[] // relación 1-N
+  users         User[]    // opcional
+  @@index([alias])
+}
+
+/// Factura procesada
+model Invoice {
+  id             Int       @id @default(autoincrement())
+  clientId       Int
+  proveedor      String?
+  numeroFactura  String?
+  fecha          DateTime? // guardamos ISO; si solo es YYYY-MM-DD, Prisma lo parsea
+  importeTotal   Decimal?  @db.Decimal(12, 2)
+  iva            Decimal?  @db.Decimal(5, 2)
+  moneda         String?   @default("EUR")
+  s3Url          String?   // URL del PDF original en S3
+  extractedText  String?   // OCR bruto (TEXT)
+  modelUsed      String    @default("llama3")
+  createdAt      DateTime  @default(now())
+  client         Client    @relation(fields: [clientId], references: [id])
+
+  @@index([clientId, createdAt])
+  @@index([clientId, fecha])
+  @@index([numeroFactura])
+}
+
+/// Usuarios internos (Por si luego doy acceso multiusuario)
+model User {
+  id         Int      @id @default(autoincrement())
+  clientId   Int?
+  email      String   @unique
+  passwordHash String
+  role       String   @default("user") // admin | viewer | accountant
+  createdAt  DateTime @default(now())
+  client     Client?  @relation(fields: [clientId], references: [id])
+}
