@@ -13,8 +13,6 @@ jobs:
     steps:
     - name: 🔹 Checkout repository
       uses: actions/checkout@v4
-      with:
-        ssh-key: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
 
     - name: 🛠️ Setup SSH
       run: |
