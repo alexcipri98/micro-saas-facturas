@@ -1,0 +1,33 @@
+name: 🚀 Deploy Backend to EC2
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    name: Deploy to EC2
+    runs-on: ubuntu-latest
+
+    steps:
+    - name: 🔹 Checkout repository
+      uses: actions/checkout@v4
+      with:
+        ssh-key: ${{ secrets.EC2_SSH_PRIVATE_KEY }}
+
+    - name: 🛠️ Setup SSH
+      run: |
+        mkdir -p ~/.ssh
+        echo "${{ secrets.EC2_SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
+        chmod 600 ~/.ssh/id_ed25519
+        ssh-keyscan -H 54.75.248.10 >> ~/.ssh/known_hosts
+
+    - name: 🚛 Deploy to EC2 via SSH
+      run: |
+        ssh -o StrictHostKeyChecking=no deployer@54.75.248.10 "
+          cd /home/ubuntu/micro-saas-facturas/backend &&
+          git pull origin main &&
+          npm install &&
+          sudo systemctl restart backend.service
+        "

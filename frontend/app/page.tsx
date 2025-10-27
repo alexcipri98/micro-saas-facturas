@@ -9,7 +9,7 @@ export default function Home() {
   const [invoiceData, setInvoiceData] = useState<any>(null);
   const [loading, setLoading] = useState(false);
 
-  const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://localhost:3001/upload';
+  const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || 'http://54.75.248.10:3001/upload';
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
