@@ -23,9 +23,11 @@ jobs:
 
     - name: 🚛 Deploy to EC2 via SSH
       run: |
-        ssh -o StrictHostKeyChecking=no deployer@54.75.248.10 "
-          cd /home/ubuntu/micro-saas-facturas/backend &&
+        ssh -o StrictHostKeyChecking=no ubuntu@54.75.248.10 "
+          cd /home/ubuntu/micro-saas-facturas &&
           git pull origin main &&
+          cd backend &&
           npm install &&
-          sudo systemctl restart backend.service
+          sudo systemctl restart backend.service &&
+          echo '✅ Deploy terminado correctamente en EC2'
         "
