@@ -1,7 +1,5 @@
 // services/invoiceService.js
-import { PrismaClient } from "@prisma/client";
-
-const prisma = new PrismaClient();
+const prisma = require('./prismaClient');
 
 /**
  * Guarda una factura procesada en la base de datos.
@@ -10,7 +8,7 @@ const prisma = new PrismaClient();
  * @param {String} s3Url - URL del archivo original en S3
  * @param {String} rawText - Texto OCR extraído por Textract
  */
-export async function saveInvoice(data, clientAlias, s3Url, rawText) {
+async function saveInvoice(data, clientAlias, s3Url, rawText) {
   try {
     const client = await prisma.client.findUnique({
       where: { alias: clientAlias },
@@ -29,7 +27,7 @@ export async function saveInvoice(data, clientAlias, s3Url, rawText) {
         fecha: data.fecha ? new Date(data.fecha) : null,
         importeTotal: data.importeTotal ? parseFloat(data.importeTotal) : null,
         iva: data.iva ? parseFloat(data.iva) : null,
-        moneda: data.moneda || "EUR",
+        moneda: data.moneda || 'EUR',
         s3Url,
         extractedText: rawText,
       },
@@ -39,9 +37,9 @@ export async function saveInvoice(data, clientAlias, s3Url, rawText) {
     return invoice;
 
   } catch (err) {
-    console.error("❌ Error al guardar la factura:", err);
+    console.error('❌ Error al guardar la factura:', err);
     throw err;
-  } finally {
-    await prisma.$disconnect();
   }
 }
+
+module.exports = { saveInvoice };

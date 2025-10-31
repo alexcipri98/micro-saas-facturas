@@ -16,17 +16,15 @@ jobs:
       - name: 🛠️ Setup SSH
         run: |
           mkdir -p ~/.ssh
-          cat << 'EOF' > ~/.ssh/id_ed25519
-          ${{ secrets.EC2_SSH_PRIVATE_KEY }}
-          EOF
+          echo "${{ secrets.EC2_SSH_PRIVATE_KEY }}" > ~/.ssh/id_ed25519
           chmod 700 ~/.ssh
           chmod 600 ~/.ssh/id_ed25519
           ssh-keyscan -H 54.75.248.10 >> ~/.ssh/known_hosts
 
       - name: 🚛 Deploy to EC2 via SSH
         run: |
-          ssh -o StrictHostKeyChecking=no deployer@54.75.248.10 "
-            cd /home/deployer/micro-saas-facturas &&
+          ssh -o StrictHostKeyChecking=no ubuntu@54.75.248.10 "
+            cd /home/ubuntu/micro-saas-facturas &&
             git pull origin main &&
             cd backend &&
             npm install &&
