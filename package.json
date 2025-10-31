@@ -1,7 +1,9 @@
 {
   "dependencies": {
     "bcryptjs": "^3.0.2",
+    "express-rate-limit": "^8.2.0",
     "groq-sdk": "^0.34.0",
+    "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
     "pdf-poppler": "^0.2.3",
     "swagger-jsdoc": "^6.2.8",

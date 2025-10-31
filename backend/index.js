@@ -8,6 +8,8 @@
 require('dotenv').config();
 const express = require('express');
 const cors = require('cors');
+const helmet = require('helmet');
+const rateLimit = require('express-rate-limit');
 const setupSwagger = require('./docs/swagger');
 
 const uploadRoutes = require('./routes/upload');
@@ -17,9 +19,55 @@ const invoicesRoutes = require('./routes/invoices');
 
 const app = express();
 
-// 🧩 Middlewares
-app.use(cors());
-app.use(express.json()); // para procesar JSON en body
+// -----------------------------
+// 🔒 1. Seguridad general (Helmet)
+// -----------------------------
+app.use(
+  helmet({
+    contentSecurityPolicy: false, // Swagger necesita desactivar CSP
+    crossOriginEmbedderPolicy: false,
+  })
+);
+
+// -----------------------------
+// 🌍 2. CORS — controla qué frontend puede llamar a la API
+// -----------------------------
+const allowedOrigins = [
+  'https://www.facturalix.com',
+  'https://facturalix.com',
+  'https://api.facturalix.com',
+  'http://localhost:5173', // mientras desarrollas el frontend en local
+];
+
+app.use(cors({
+  origin: function (origin, callback) {
+    // Permitir llamadas sin "origin" (como las de Postman o Curl)
+    if (!origin) return callback(null, true);
+    if (allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    } else {
+      return callback(new Error('CORS no permitido desde este origen'), false);
+    }
+  },
+  credentials: true, // si planeas usar cookies o auth
+}));
+
+// -----------------------------
+// ⚙️ 3. Rate limiting — evita abuso de peticiones
+// -----------------------------
+const apiLimiter = rateLimit({
+  windowMs: 1 * 60 * 1000, // 1 minuto
+  max: 100, // máximo de 100 requests por IP y minuto
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
+app.use('/api', apiLimiter);
+
+// -----------------------------
+// 🧱 4. Body parser seguro (evita payloads enormes)
+// -----------------------------
+app.use(express.json({ limit: '200kb' }));
 
 // 📚 Swagger Docs
 setupSwagger(app); // <-- habilita /api/docs
@@ -33,6 +81,14 @@ app.use('/api/invoices', invoicesRoutes);
 // 🌐 Health check (opcional)
 app.get('/', (req, res) => {
   res.send('✅ Micro SaaS Facturas API is running');
+});
+
+// ⚠️ Error handling middleware
+app.use((err, req, res, next) => {
+  if (err.message.includes('CORS')) {
+    return res.status(403).json({ error: err.message });
+  }
+  next(err);
 });
 
 // 🚀 Start server
