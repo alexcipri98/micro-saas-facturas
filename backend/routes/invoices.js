@@ -5,31 +5,35 @@ const prisma = require('../services/prismaClient');
 const { authenticateToken } = require('../middleware/auth');
 
 /**
- * @api {get} /api/invoices List all invoices
- * @apiDescription Retrieves a list of all invoices, optionally filtered by clientId
- * @apiQuery {Number} [clientId] Optional client ID to filter invoices
- * @apiExample {curl} Example usage - All invoices:
- *     curl http://localhost:3001/api/invoices
- * @apiExample {curl} Example usage - Filter by client:
- *     curl http://localhost:3001/api/invoices?clientId=1
- * @apiSuccess {Object[]} invoices List of invoices
- * @apiSuccessExample {json} Success-Response:
- *     HTTP/1.1 200 OK
- *     [
- *       {
- *         "id": 1,
- *         "clientId": 1,
- *         "proveedor": "Proveedor X",
- *         "numeroFactura": "F-123",
- *         "fecha": "2025-10-29T00:00:00.000Z",
- *         "importeTotal": "1234.56",
- *         "iva": "21.00",
- *         "moneda": "EUR",
- *         "s3Url": "https://s3.../file.pdf",
- *         "extractedText": "Texto OCR...",
- *         "createdAt": "2025-10-29T10:00:00.000Z"
- *       }
- *     ]
+ * @swagger
+ * tags:
+ *   name: Invoices
+ *   description: Gestión de facturas
+ */
+
+/**
+ * @swagger
+ * /api/invoices:
+ *   get:
+ *     summary: Listar facturas (opcionalmente por clientId)
+ *     tags: [Invoices]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - in: query
+ *         name: clientId
+ *         schema:
+ *           type: integer
+ *         description: Filtrar facturas por ID de cliente
+ *     responses:
+ *       200:
+ *         description: Lista de facturas
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: array
+ *               items:
+ *                 $ref: '#/components/schemas/Invoice'
  */
 router.get('/', authenticateToken, async (req, res) => {
   const { clientId } = req.query;
@@ -44,28 +48,28 @@ router.get('/', authenticateToken, async (req, res) => {
 });
 
 /**
- * @api {get} /api/invoices/:id Get invoice by ID
- * @apiDescription Retrieve a single invoice by its ID
- * @apiParam {Number} id Invoice's unique ID
- * @apiExample {curl} Example usage:
- *     curl http://localhost:3001/api/invoices/1
- * @apiSuccess {Object} invoice Invoice's data
- * @apiError {Object} 404 Invoice not found
- * @apiSuccessExample {json} Success-Response:
- *     HTTP/1.1 200 OK
- *     {
- *       "id": 1,
- *       "clientId": 1,
- *       "proveedor": "Proveedor X",
- *       "numeroFactura": "F-123",
- *       "fecha": "2025-10-29T00:00:00.000Z",
- *       "importeTotal": "1234.56",
- *       "iva": "21.00",
- *       "moneda": "EUR",
- *       "s3Url": "https://s3.../file.pdf",
- *       "extractedText": "Texto OCR...",
- *       "createdAt": "2025-10-29T10:00:00.000Z"
- *     }
+ * @swagger
+ * /api/invoices/{id}:
+ *   get:
+ *     summary: Obtener factura por ID
+ *     tags: [Invoices]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Factura encontrada
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Invoice'
+ *       404:
+ *         description: Factura no encontrada
  */
 router.get('/:id', authenticateToken, async (req, res) => {
   const id = parseInt(req.params.id, 10);
@@ -80,48 +84,28 @@ router.get('/:id', authenticateToken, async (req, res) => {
 });
 
 /**
- * @api {post} /api/invoices Create new invoice
- * @apiDescription Create a new invoice in the database
- * @apiBody {Number} clientId ID of the client this invoice belongs to
- * @apiBody {String} [proveedor] Provider/vendor name
- * @apiBody {String} [numeroFactura] Invoice number
- * @apiBody {String} [fecha] Invoice date (ISO format)
- * @apiBody {Number} [importeTotal] Total amount
- * @apiBody {Number} [iva] VAT percentage
- * @apiBody {String} [moneda="EUR"] Currency code
- * @apiBody {String} [s3Url] URL to the invoice PDF in S3
- * @apiBody {String} [extractedText] Raw text extracted from the invoice
- * @apiExample {curl} Example usage:
- *     curl -X POST http://localhost:3001/api/invoices \
- *       -H "Content-Type: application/json" \
- *       -d '{
- *         "clientId": 1,
- *         "proveedor": "Proveedor X",
- *         "numeroFactura": "F-123",
- *         "fecha": "2025-10-29",
- *         "importeTotal": 1234.56,
- *         "iva": 21,
- *         "moneda": "EUR",
- *         "s3Url": "https://s3.../file.pdf",
- *         "extractedText": "Texto OCR..."
- *       }'
- * @apiSuccess {Object} invoice Created invoice data
- * @apiError {Object} 400 Validation error or client not found
- * @apiSuccessExample {json} Success-Response:
- *     HTTP/1.1 201 Created
- *     {
- *       "id": 1,
- *       "clientId": 1,
- *       "proveedor": "Proveedor X",
- *       "numeroFactura": "F-123",
- *       "fecha": "2025-10-29T00:00:00.000Z",
- *       "importeTotal": "1234.56",
- *       "iva": "21.00",
- *       "moneda": "EUR",
- *       "s3Url": "https://s3.../file.pdf",
- *       "extractedText": "Texto OCR...",
- *       "createdAt": "2025-10-29T10:00:00.000Z"
- *     }
+ * @swagger
+ * /api/invoices:
+ *   post:
+ *     summary: Crear una factura
+ *     tags: [Invoices]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/Invoice'
+ *     responses:
+ *       201:
+ *         description: Factura creada
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Invoice'
+ *       400:
+ *         description: Error de validación o cliente no encontrado
  */
 router.post('/', express.json(), authenticateToken, async (req, res) => {
   const { clientId, proveedor, numeroFactura, fecha, importeTotal, iva, moneda, s3Url, extractedText } = req.body;
@@ -147,44 +131,36 @@ router.post('/', express.json(), authenticateToken, async (req, res) => {
 });
 
 /**
- * @api {put} /api/invoices/:id Update invoice
- * @apiDescription Update an existing invoice's information
- * @apiParam {Number} id Invoice's unique ID
- * @apiBody {Number} [clientId] ID of the client this invoice belongs to
- * @apiBody {String} [proveedor] Provider/vendor name
- * @apiBody {String} [numeroFactura] Invoice number
- * @apiBody {String} [fecha] Invoice date (ISO format)
- * @apiBody {Number} [importeTotal] Total amount
- * @apiBody {Number} [iva] VAT percentage
- * @apiBody {String} [moneda] Currency code
- * @apiBody {String} [s3Url] URL to the invoice PDF in S3
- * @apiBody {String} [extractedText] Raw text extracted from the invoice
- * @apiExample {curl} Example usage:
- *     curl -X PUT http://localhost:3001/api/invoices/1 \
- *       -H "Content-Type: application/json" \
- *       -d '{
- *         "importeTotal": 1500.00,
- *         "iva": 21,
- *         "proveedor": "Proveedor X Updated"
- *       }'
- * @apiSuccess {Object} invoice Updated invoice data
- * @apiError {Object} 400 Validation error or client not found
- * @apiError {Object} 404 Invoice not found
- * @apiSuccessExample {json} Success-Response:
- *     HTTP/1.1 200 OK
- *     {
- *       "id": 1,
- *       "clientId": 1,
- *       "proveedor": "Proveedor X Updated",
- *       "numeroFactura": "F-123",
- *       "fecha": "2025-10-29T00:00:00.000Z",
- *       "importeTotal": "1500.00",
- *       "iva": "21.00",
- *       "moneda": "EUR",
- *       "s3Url": "https://s3.../file.pdf",
- *       "extractedText": "Texto OCR...",
- *       "createdAt": "2025-10-29T10:00:00.000Z"
- *     }
+ * @swagger
+ * /api/invoices/{id}:
+ *   put:
+ *     summary: Actualizar factura
+ *     tags: [Invoices]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             $ref: '#/components/schemas/Invoice'
+ *     responses:
+ *       200:
+ *         description: Factura actualizada
+ *         content:
+ *           application/json:
+ *             schema:
+ *               $ref: '#/components/schemas/Invoice'
+ *       400:
+ *         description: Error de validación
+ *       404:
+ *         description: Factura no encontrada
  */
 router.put('/:id', express.json(), authenticateToken, async (req, res) => {
   const id = parseInt(req.params.id, 10);
@@ -198,15 +174,24 @@ router.put('/:id', express.json(), authenticateToken, async (req, res) => {
 });
 
 /**
- * @api {delete} /api/invoices/:id Delete invoice
- * @apiDescription Delete an invoice from the database
- * @apiParam {Number} id Invoice's unique ID
- * @apiExample {curl} Example usage:
- *     curl -X DELETE http://localhost:3001/api/invoices/1
- * @apiSuccess {null} null No content
- * @apiError {Object} 404 Invoice not found
- * @apiSuccessExample {json} Success-Response:
- *     HTTP/1.1 204 No Content
+ * @swagger
+ * /api/invoices/{id}:
+ *   delete:
+ *     summary: Eliminar factura
+ *     tags: [Invoices]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       204:
+ *         description: Factura eliminada
+ *       404:
+ *         description: Factura no encontrada
  */
 router.delete('/:id', authenticateToken, async (req, res) => {
   const id = parseInt(req.params.id, 10);

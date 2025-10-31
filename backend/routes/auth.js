@@ -8,31 +8,50 @@ const router = express.Router();
 const JWT_SECRET = process.env.JWT_SECRET || 'supersecret';
 
 /**
- * @api {post} /api/auth/login Iniciar sesión (login)
- * @apiDescription Autentica a un usuario y devuelve un JWT para usar en las siguientes peticiones protegidas.
- * @apiBody {String} email Email del usuario
- * @apiBody {String} password Contraseña del usuario
- * @apiExample {curl} Ejemplo de uso:
- *     curl -X POST http://localhost:3001/api/auth/login \
- *       -H "Content-Type: application/json" \
- *       -d '{
- *         "email": "usuario@ejemplo.com",
- *         "password": "tu_contraseña"
- *       }'
- * @apiSuccess {String} token JWT válido para autenticación
- * @apiSuccess {Object} user Datos del usuario autenticado (id, email, role, clientId)
- * @apiError {Object} 401 Credenciales inválidas
- * @apiSuccessExample {json} Respuesta exitosa:
- *     HTTP/1.1 200 OK
- *     {
- *       "token": "eyJhbGciOiJIUzI1NiIsInR5cCI6...",
- *       "user": {
- *         "id": 1,
- *         "email": "usuario@ejemplo.com",
- *         "role": "admin",
- *         "clientId": null
- *       }
- *     }
+ * @swagger
+ * tags:
+ *   name: Auth
+ *   description: Autenticación (login/registro)
+ */
+
+/**
+ * @swagger
+ * /api/auth/login:
+ *   post:
+ *     summary: Iniciar sesión
+ *     tags: [Auth]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               email:
+ *                 type: string
+ *               password:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Token y datos del usuario
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 token:
+ *                   type: string
+ *                 user:
+ *                   type: object
+ *                   properties:
+ *                     id:
+ *                       type: integer
+ *                     email:
+ *                       type: string
+ *                     role:
+ *                       type: string
+ *                     clientId:
+ *                       type: integer
  */
 // Login endpoint
 router.post('/login', express.json(), async (req, res) => {
@@ -52,6 +71,35 @@ router.post('/login', express.json(), async (req, res) => {
 });
 
 // Registro de usuario (solo admin)
+/**
+ * @swagger
+ * /api/auth/register:
+ *   post:
+ *     summary: Registrar un nuevo usuario (solo admin)
+ *     tags: [Auth]
+ *     security:
+ *       - bearerAuth: []
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               email:
+ *                 type: string
+ *               password:
+ *                 type: string
+ *               role:
+ *                 type: string
+ *               clientId:
+ *                 type: integer
+ *     responses:
+ *       201:
+ *         description: Usuario creado
+ *       400:
+ *         description: Email ya registrado o datos inválidos
+ */
 router.post('/register', express.json(), authenticateToken, requireAdmin, async (req, res) => {
   const { email, password, role, clientId } = req.body;
   if (!email || !password) return res.status(400).json({ error: 'Email y contraseña requeridos' });

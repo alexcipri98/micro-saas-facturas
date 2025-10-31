@@ -13,9 +13,44 @@ const { saveInvoice } = require('../services/invoiceService.js')
 const router = express.Router();
 
 /**
- * @route POST /upload
- * @desc Uploads a PDF or image, extracts text with AWS Textract,
- *       then parses the text with an LLM to return structured data.
+ * @swagger
+ * tags:
+ *   name: Upload
+ *   description: Carga y procesado de PDFs/imagenes
+ */
+
+/**
+ * @swagger
+ * /upload:
+ *   post:
+ *     summary: Subir y procesar un PDF o imagen
+ *     tags: [Upload]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         multipart/form-data:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               file:
+ *                 type: string
+ *                 format: binary
+ *               clientId:
+ *                 type: string
+ *               clientAlias:
+ *                 type: string
+ *     responses:
+ *       200:
+ *         description: Documento procesado y factura guardada
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                 data:
+ *                   $ref: '#/components/schemas/Invoice'
  */
 router.post('/', upload.single('file'), async (req, res) => {
   const clientId = req.body.clientId || 'desconocido';
