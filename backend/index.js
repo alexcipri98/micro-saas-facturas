@@ -36,7 +36,7 @@ const allowedOrigins = [
   'https://www.facturalix.com',
   'https://facturalix.com',
   'https://api.facturalix.com',
-  'http://localhost:5173', // mientras desarrollas el frontend en local
+  'http://localhost:3001', // mientras desarrollas el frontend en local
 ];
 
 app.use(cors({
@@ -44,9 +44,10 @@ app.use(cors({
     // Permitir llamadas sin "origin" (como las de Postman o Curl)
     if (!origin) return callback(null, true);
     if (allowedOrigins.includes(origin)) {
-      return callback(null, true);
+        return callback(null, true);
     } else {
-      return callback(new Error('CORS no permitido desde este origen'), false);
+        console.warn(`🚫 Bloqueado por CORS: ${origin}`);
+        return callback(new Error('CORS no permitido desde este origen'), false);
     }
   },
   credentials: true, // si planeas usar cookies o auth

@@ -11,10 +11,12 @@ const options = {
       description: 'Documentación de la API para el backend de Micro SaaS Facturas',
     },
     servers: [
-      {
-        url: 'http://localhost:3001',
-        description: 'Servidor local',
-      },
+        {
+            url: process.env.NODE_ENV === 'production'
+            ? 'https://api.facturalix.com/api'
+            : 'http://localhost:3001/api',
+            description: 'Servidor API',
+        },
     ],
     components: {
       securitySchemes: {
