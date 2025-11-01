@@ -32,12 +32,9 @@ app.use(
 // -----------------------------
 // 🌍 2. CORS — controla qué frontend puede llamar a la API
 // -----------------------------
-const allowedOrigins = [
-  'https://www.facturalix.com',
-  'https://facturalix.com',
-  'https://api.facturalix.com',
-  'http://localhost:3001', // mientras desarrollas el frontend en local
-];
+const allowedOrigins = process.env.NODE_ENV === 'production'
+  ? ['https://api.facturalix.com', 'https://facturalix.com', 'https://www.facturalix.com']
+  : ['http://localhost:5173', 'http://localhost:3001', 'http://localhost:3000'];
 
 app.use(cors({
   origin: function (origin, callback) {
