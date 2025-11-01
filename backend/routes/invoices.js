@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const prisma = require('../services/prismaClient');
 
-const { authenticateToken } = require('../middleware/auth');
+const { authenticateToken, requireSameClientOrAdmin } = require('../middleware/auth');
 
 /**
  * @swagger
@@ -35,11 +35,12 @@ const { authenticateToken } = require('../middleware/auth');
  *               items:
  *                 $ref: '#/components/schemas/Invoice'
  */
-router.get('/', authenticateToken, async (req, res) => {
-  const { clientId } = req.query;
-  const where = clientId ? { clientId: parseInt(clientId, 10) } : undefined;
+router.get('/', authenticateToken, requireSameClientOrAdmin, async (req, res) => {
   try {
-    const invoices = await prisma.invoice.findMany({ where, orderBy: { createdAt: 'desc' } });
+    const invoices = await prisma.invoice.findMany({
+      where: req.user.role === 'admin' ? {} : { clientId: req.clientId },
+      orderBy: { createdAt: 'desc' }
+    });
     res.json(invoices);
   } catch (err) {
     console.error(err);

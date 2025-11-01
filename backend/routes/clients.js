@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const prisma = require('../services/prismaClient');
+const { authenticateToken, requireSameClientOrAdmin } = require('../middleware/auth');
 
 /**
  * @swagger
@@ -25,9 +26,11 @@ const prisma = require('../services/prismaClient');
  *               items:
  *                 $ref: '#/components/schemas/Client'
  */
-router.get('/', async (req, res) => {
+router.get('/', authenticateToken, requireSameClientOrAdmin, async (req, res) => {
   try {
-    const clients = await prisma.client.findMany();
+    const clients = await prisma.client.findMany({
+      where: req.user.role === 'admin' ? {} : { id: req.clientId }
+    });
     res.json(clients);
   } catch (err) {
     console.error(err);

@@ -10,6 +10,7 @@ const upload = require('../middleware/uploadMiddleware');
 const { processDocument } = require('../services/textractService');
 const { parseInvoiceWithLLM } = require('../utils/llmParser');
 const { saveInvoice } = require('../services/invoiceService.js')
+const { authenticateToken, requireSameClientOrAdmin } = require('../middleware/auth');
 const router = express.Router();
 
 /**
