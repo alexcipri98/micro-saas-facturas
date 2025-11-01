@@ -24,27 +24,27 @@ When an email is received:
 ---
 
 ## 🗂 Project Structure
-micro-saas-invoices/
-micro-saas-invoices/
+
+micro-saas-facturas/
 ├─ frontend/             # Next.js app with React and TailwindCSS
 ├─ backend/
-│   ├─ index.js                # Express server entry point
-│   ├─ routes/
-│   │   └─ upload.js           # PDF & image upload routes
-│   ├─ services/
-│   │   ├─ textractService.js  # AWS Textract integration (OCR)
-│   │   └─ invoiceService.js   # Supabase + Prisma logic
-│   ├─ utils/
-│   │   ├─ pdfConverter.js     # PDF → image conversion utilities
-│   │   └─ llmParser.js        # Uses Llama 3 or GPT for parsing
-│   ├─ prisma/
-│   │   └─ schema.prisma       # Database schema (Client, Invoice, User)
-│   ├─ scripts/
-│   │   └─ createClient.js     # Script to create clients in the DB
-│   ├─ uploads/                # Temporary PDF storage
-│   ├─ .env
-│   └─ package.json
-├─ infra/                # AWS infrastructure (SES, S3, Lambda)
+│  ├─ index.js                # Express server entry point
+│  ├─ routes/
+│  │  └─ upload.js            # PDF & image upload routes
+│  ├─ services/
+│  │  ├─ textractService.js   # AWS Textract integration (OCR)
+│  │  └─ invoiceService.js    # Supabase + Prisma logic
+│  ├─ utils/
+│  │  ├─ pdfConverter.js      # PDF → image conversion utilities
+│  │  └─ llmParser.js         # Uses Llama 3 or GPT for parsing
+│  ├─ prisma/
+│  │  └─ schema.prisma        # Database schema (Client, Invoice, User)
+│  ├─ scripts/
+│  │  └─ createClient.js      # Script to create clients in the DB
+│  ├─ uploads/                # Temporary PDF storage
+│  ├─ .env                    # local env example (DO NOT COMMIT)
+│  └─ package.json
+├─ infra/                    # AWS infrastructure (SES, S3, Lambda)
 └─ README.md
 
 ---
@@ -119,29 +119,40 @@ Cloud Services
 ### 🧩 Backend
 
 1. Navigate to the backend directory:
-   ```bash
-   cd backend
-
+    ```bash
+    cd backend
+    ```
 2. Install dependencies:
-   npm install
+    ```bash
+    npm install
+    ```
+3. Create a `.env` file with your AWS and DB credentials (example keys):
 
-3.	Create a .env file with your AWS credentials:
+```
 AWS_ACCESS_KEY_ID=your_access_key
 AWS_SECRET_ACCESS_KEY=your_secret_key
 AWS_REGION=eu-west-1
 AWS_BUCKET=micro-saas-facturas-alex-euwest1
 BACKEND_URL=http://your-ec2-ip:3001/upload
 DATABASE_URL=postgresql://postgres.<id>:<password>@aws-1-eu-west-1.pooler.supabase.com:5432/postgres
+```
 
 4. Run the backend:
-	node index.js
-Backend runs on: http://localhost:3001
+    ```bash
+    node index.js
+    ```
+
+The backend logs a startup message and Swagger docs are available at `http://localhost:3001/api/docs` by default.
+
+Note: the backend includes basic security middleware (Helmet, CORS and express-rate-limit). Adjust allowed origins and rate limit values in `backend/index.js` if needed.
 
 ## 💻 Frontend
-1.	Navigate to frontend:
+1. Navigate to the frontend directory:
+    ```bash
     cd frontend
     npm install
     npm run dev
+    ```
 
 You can access it from another device in your network:
     ipconfig getifaddr en0
