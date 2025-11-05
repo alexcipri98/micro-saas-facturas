@@ -31,7 +31,7 @@ model Invoice {
   numeroFactura  String?
   fecha          DateTime? // guardamos ISO; si solo es YYYY-MM-DD, Prisma lo parsea
   importeTotal   Decimal?  @db.Decimal(12, 2)
-  iva            Decimal?  @db.Decimal(5, 2)
+  iva            Decimal?  @db.Decimal(12, 2)
   moneda         String?   @default("EUR")
   s3Url          String?   // URL del PDF original en S3
   extractedText  String?   // OCR bruto (TEXT)
