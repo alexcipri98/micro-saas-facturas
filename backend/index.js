@@ -16,6 +16,7 @@ const uploadRoutes = require('./routes/upload');
 const authRoutes = require('./routes/auth');
 const clientsRoutes = require('./routes/clients');
 const invoicesRoutes = require('./routes/invoices');
+const tempRoutes = require('./routes/temp');
 
 const app = express();
 
@@ -74,6 +75,7 @@ setupSwagger(app); // <-- habilita /api/docs
 app.use('/api/upload', uploadRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/clients', clientsRoutes);
+app.use('/api/invoices', tempRoutes);
 app.use('/api/invoices', invoicesRoutes);
 
 // 🌐 Health check (opcional)

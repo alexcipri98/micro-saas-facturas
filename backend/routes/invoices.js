@@ -6,6 +6,42 @@ const { authenticateToken, requireSameClientOrAdmin } = require('../middleware/a
 
 /**
  * @swagger
+ * components:
+ *   schemas:
+ *     InvoiceReport:
+ *       type: object
+ *       properties:
+ *         periodo:
+ *           type: object
+ *           properties:
+ *             desde:
+ *               type: string
+ *               format: date
+ *             hasta:
+ *               type: string
+ *               format: date
+ *         tipo:
+ *           type: string
+ *           enum: [gasto, ingreso, todos]
+ *         totalFacturas:
+ *           type: integer
+ *         totalImporte:
+ *           type: number
+ *           format: float
+ *         totalIVA:
+ *           type: number
+ *           format: float
+ *         balance:
+ *           type: number
+ *           format: float
+ *         facturas:
+ *           type: array
+ *           items:
+ *             $ref: '#/components/schemas/Invoice'
+ */
+
+/**
+ * @swagger
  * tags:
  *   name: Invoices
  *   description: Gestión de facturas (gastos e ingresos)
