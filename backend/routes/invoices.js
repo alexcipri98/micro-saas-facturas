@@ -8,7 +8,7 @@ const { authenticateToken, requireSameClientOrAdmin } = require('../middleware/a
  * @swagger
  * tags:
  *   name: Invoices
- *   description: Gestión de facturas
+ *   description: Gestión de facturas (gastos e ingresos)
  */
 
 /**
@@ -25,6 +25,12 @@ const { authenticateToken, requireSameClientOrAdmin } = require('../middleware/a
  *         schema:
  *           type: integer
  *         description: Filtrar facturas por ID de cliente
+ *       - in: query
+ *         name: tipo
+ *         schema:
+ *           type: string
+ *           enum: [gasto, ingreso]
+ *         description: Filtrar por tipo de factura
  *     responses:
  *       200:
  *         description: Lista de facturas
@@ -37,10 +43,21 @@ const { authenticateToken, requireSameClientOrAdmin } = require('../middleware/a
  */
 router.get('/', authenticateToken, requireSameClientOrAdmin, async (req, res) => {
   try {
+    const filters = {};
+
+    if (req.user.role !== 'admin') {
+      filters.clientId = req.clientId;
+    }
+
+    if (req.query.tipo) {
+      filters.tipo = req.query.tipo;
+    }
+
     const invoices = await prisma.invoice.findMany({
-      where: req.user.role === 'admin' ? {} : { clientId: req.clientId },
-      orderBy: { createdAt: 'desc' }
+      where: filters,
+      orderBy: { createdAt: 'desc' },
     });
+
     res.json(invoices);
   } catch (err) {
     console.error(err);
@@ -109,25 +126,39 @@ router.get('/:id', authenticateToken, async (req, res) => {
  *         description: Error de validación o cliente no encontrado
  */
 router.post('/', express.json(), authenticateToken, async (req, res) => {
-  const { clientId, proveedor, numeroFactura, fecha, importeTotal, iva, moneda, s3Url, extractedText, tipo } = req.body;
   try {
+    const {
+      clientId,
+      proveedor,
+      numeroFactura,
+      fecha,
+      importeTotal,
+      iva,
+      moneda,
+      s3Url,
+      extractedText,
+      tipo,
+    } = req.body;
+
     const invoice = await prisma.invoice.create({
       data: {
         clientId: clientId ? parseInt(clientId, 10) : undefined,
-        tipo: tipo || 'gasto', // 👈 Nuevo campo
+        tipo: tipo === 'ingreso' ? 'ingreso' : 'gasto', // ✅ default seguro
         proveedor: proveedor || null,
         numeroFactura: numeroFactura || null,
         fecha: fecha ? new Date(fecha) : null,
-        importeTotal: importeTotal !== undefined ? parseFloat(importeTotal) : null,
+        importeTotal:
+          importeTotal !== undefined ? parseFloat(importeTotal) : null,
         iva: iva !== undefined ? parseFloat(iva) : null,
         moneda: moneda || 'EUR',
         s3Url: s3Url || null,
         extractedText: extractedText || null,
       },
     });
+
     res.status(201).json(invoice);
   } catch (err) {
-    console.error(err);
+    console.error('❌ Error al crear factura:', err);
     res.status(400).json({ error: err.message });
   }
 });
@@ -167,7 +198,12 @@ router.post('/', express.json(), authenticateToken, async (req, res) => {
 router.put('/:id', express.json(), authenticateToken, async (req, res) => {
   const id = parseInt(req.params.id, 10);
   try {
-    const invoice = await prisma.invoice.update({ where: { id }, data: req.body });
+    const data = {
+      ...req.body,
+      tipo: req.body.tipo === 'ingreso' ? 'ingreso' : 'gasto',
+    };
+
+    const invoice = await prisma.invoice.update({ where: { id }, data });
     res.json(invoice);
   } catch (err) {
     console.error(err);
