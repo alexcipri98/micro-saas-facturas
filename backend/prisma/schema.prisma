@@ -27,6 +27,7 @@ model Client {
 model Invoice {
   id             Int       @id @default(autoincrement())
   clientId       Int
+  tipo           String    @default("gasto") // "gasto" o "ingreso"
   proveedor      String?
   numeroFactura  String?
   fecha          DateTime? // guardamos ISO; si solo es YYYY-MM-DD, Prisma lo parsea

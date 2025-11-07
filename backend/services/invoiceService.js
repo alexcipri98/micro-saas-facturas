@@ -22,6 +22,7 @@ async function saveInvoice(data, clientAlias, s3Url, rawText) {
     const invoice = await prisma.invoice.create({
       data: {
         clientId: client.id,
+        tipo: tipoFactura,
         proveedor: data.proveedor || null,
         numeroFactura: data.numeroFactura || null,
         fecha: data.fecha ? new Date(data.fecha) : null,

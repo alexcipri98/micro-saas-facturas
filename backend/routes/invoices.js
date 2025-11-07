@@ -109,11 +109,12 @@ router.get('/:id', authenticateToken, async (req, res) => {
  *         description: Error de validación o cliente no encontrado
  */
 router.post('/', express.json(), authenticateToken, async (req, res) => {
-  const { clientId, proveedor, numeroFactura, fecha, importeTotal, iva, moneda, s3Url, extractedText } = req.body;
+  const { clientId, proveedor, numeroFactura, fecha, importeTotal, iva, moneda, s3Url, extractedText, tipo } = req.body;
   try {
     const invoice = await prisma.invoice.create({
       data: {
         clientId: clientId ? parseInt(clientId, 10) : undefined,
+        tipo: tipo || 'gasto', // 👈 Nuevo campo
         proveedor: proveedor || null,
         numeroFactura: numeroFactura || null,
         fecha: fecha ? new Date(fecha) : null,

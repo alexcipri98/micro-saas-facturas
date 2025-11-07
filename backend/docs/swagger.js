@@ -6,17 +6,18 @@ const options = {
   definition: {
     openapi: '3.0.3',
     info: {
-      title: 'Micro SaaS Facturas API',
+      title: 'Micro  SaaS Facturas API',
       version: '1.0.0',
       description: 'Documentación de la API para el backend de Micro SaaS Facturas',
     },
     servers: [
-        {
-            url: process.env.NODE_ENV === 'production'
+      {
+        url:
+          process.env.NODE_ENV === 'production'
             ? 'https://api.facturalix.com'
             : 'http://localhost:3001',
-            description: 'Servidor API',
-        },
+        description: 'Servidor API',
+      },
     ],
     components: {
       securitySchemes: {
@@ -26,7 +27,6 @@ const options = {
           bearerFormat: 'JWT',
         },
       },
-      // moved schemas here (was incorrectly placed at top-level)
       schemas: {
         User: {
           type: 'object',
@@ -53,6 +53,12 @@ const options = {
           properties: {
             id: { type: 'integer' },
             clientId: { type: 'integer' },
+            tipo: {                       // 👇 NUEVO CAMPO
+              type: 'string',
+              description: 'Tipo de factura: gasto o ingreso',
+              enum: ['gasto', 'ingreso'],
+              example: 'gasto'
+            },
             proveedor: { type: 'string' },
             numeroFactura: { type: 'string' },
             fecha: { type: 'string', format: 'date' },
@@ -68,7 +74,7 @@ const options = {
     },
     security: [{ bearerAuth: [] }],
   },
-  apis: [__dirname + '/../routes/*.js']
+  apis: [__dirname + '/../routes/*.js'],
 };
 
 const swaggerSpec = swaggerJsdoc(options);

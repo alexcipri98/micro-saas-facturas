@@ -54,32 +54,26 @@ const router = express.Router();
  *                   $ref: '#/components/schemas/Invoice'
  */
 router.post('/', upload.single('file'), async (req, res) => {
-  const clientId = req.body.clientId || 'desconocido';
-  console.log(`📩 Procesando factura para cliente: ${clientId}`);
+  const clientAlias = req.body.clientAlias || "facturas";
+  const tipoFactura = req.body.tipoFactura || "gasto"; // 👈 Nuevo
+
   if (!req.file) {
     return res.status(400).json({ message: 'No file received.' });
   }
 
-  const filePath = path.join(__dirname, '../uploads', req.file.filename);
-
   try {
     console.log(`📂 Processing file: ${req.file.originalname}`);
 
-    // Step 1️⃣ - Extract raw text using AWS Textract
-    const rawText = await processDocument(filePath);
-    if (!rawText) {
-      throw new Error('Failed to extract text from document.');
-    }
+    // Step 1️⃣ - Extraer texto con Textract
+    const rawText = await processDocument(path.join(__dirname, '../uploads', req.file.filename));
+    if (!rawText) throw new Error('Failed to extract text from document.');
 
-    // Step 2️⃣ - Parse structured invoice data using LLM
+    // Step 2️⃣ - Parsear con LLM
     const parsedData = await parseInvoiceWithLLM(rawText);
 
-    // Paso 3️⃣ - Determinar el alias del cliente desde el email
-    const clientAlias = req.body.clientAlias || "facturas"; // ⚙️ Ajusta según tu lógica
-
-    // Paso 4️⃣ - Guardar factura en la base de datos
+    // Step 3️⃣ - Guardar en BD
     const s3Url = `s3://${process.env.AWS_BUCKET}/uploads/${req.file.filename}`;
-    const invoice = await saveInvoice(parsedData, clientAlias, s3Url, rawText);
+    const invoice = await saveInvoice(parsedData, clientAlias, s3Url, rawText, tipoFactura);
 
     res.json({
       message: "✅ Invoice processed and saved successfully.",
