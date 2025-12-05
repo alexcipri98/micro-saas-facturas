@@ -6,6 +6,82 @@ const { authenticateToken, requireSameClientOrAdmin } = require('../middleware/a
 
 /**
  * @swagger
+ * /api/invoices/{id}/download:
+ *   get:
+ *     summary: Obtener un enlace temporal (URL firmada) para descargar la factura desde S3
+ *     tags: [Invoices]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: integer
+ *         description: ID de la factura
+ *     responses:
+ *       200:
+ *         description: URL firmada generada correctamente
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 url:
+ *                   type: string
+ *                   example: https://micro-saas-facturas.s3.eu-west-1.amazonaws.com/uploads/archivo.pdf
+ *       404:
+ *         description: Factura no encontrada
+ *       500:
+ *         description: Error generando el enlace
+ */
+const { S3Client, GetObjectCommand } = require('@aws-sdk/client-s3');
+const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
+
+const s3 = new S3Client({
+  region: 'eu-west-1',
+  credentials: {
+    accessKeyId: process.env.AWS_ACCESS_KEY_ID,
+    secretAccessKey: process.env.AWS_SECRET_ACCESS_KEY,
+  },
+});
+
+router.get('/:id/download', authenticateToken, requireSameClientOrAdmin, async (req, res) => {
+  try {
+    const invoiceId = parseInt(req.params.id, 10);
+    if (isNaN(invoiceId)) return res.status(400).json({ error: 'ID inválido' });
+
+    const invoice = await prisma.invoice.findUnique({ where: { id: invoiceId } });
+    if (!invoice || !invoice.s3Url)
+      return res.status(404).json({ error: 'Factura no encontrada o sin archivo asociado' });
+
+    // Seguridad extra: evitar que un cliente descargue facturas ajenas
+    if (req.user.role !== 'admin' && invoice.clientId !== req.clientId) {
+      return res.status(403).json({ error: 'No autorizado para acceder a esta factura' });
+    }
+
+    // Extraemos bucket y key del campo s3Url
+    const match = invoice.s3Url.match(
+      /^https:\/\/([^.]+)\.s3\.[^.]+\.amazonaws\.com\/(.+)$/
+    );
+    if (!match) return res.status(400).json({ error: 'URL de S3 inválida' });
+
+    const bucketName = match[1];
+    const key = match[2];
+
+    // Generamos una URL firmada (válida 2 minutos)
+    const command = new GetObjectCommand({ Bucket: bucketName, Key: key });
+    const signedUrl = await getSignedUrl(s3, command, { expiresIn: 120 });
+
+    res.json({ url: signedUrl });
+  } catch (err) {
+    console.error('❌ Error generando URL firmada:', err);
+    res.status(500).json({ error: 'Error generando enlace de descarga' });
+  }
+});
+
+/**
+ * @swagger
  * components:
  *   schemas:
  *     InvoiceReport:

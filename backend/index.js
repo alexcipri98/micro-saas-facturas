@@ -15,8 +15,8 @@ const setupSwagger = require('./docs/swagger');
 const uploadRoutes = require('./routes/upload');
 const authRoutes = require('./routes/auth');
 const clientsRoutes = require('./routes/clients');
+const informesRoutes = require('./routes/informes');
 const invoicesRoutes = require('./routes/invoices');
-const tempRoutes = require('./routes/temp');
 
 const app = express();
 
@@ -35,11 +35,16 @@ app.use(
 // -----------------------------
 const allowedOrigins = process.env.NODE_ENV === 'production'
   ? ['https://api.facturalix.com', 'https://facturalix.com', 'https://www.facturalix.com']
-  : ['http://localhost:5173', 'http://localhost:3001', 'http://localhost:3000'];
+  : [
+      'http://localhost:5173',
+      'http://localhost:3001',
+      'http://localhost:3000',
+      'http://localhost:5500',     // ✅ Live Server de VS Code
+      'http://127.0.0.1:5500'      // ✅ Variante habitual en algunos entornos
+    ];
 
 app.use(cors({
   origin: function (origin, callback) {
-    // Permitir llamadas sin "origin" (como las de Postman o Curl)
     if (!origin) return callback(null, true);
     if (allowedOrigins.includes(origin)) {
         return callback(null, true);
@@ -48,7 +53,7 @@ app.use(cors({
         return callback(new Error('CORS no permitido desde este origen'), false);
     }
   },
-  credentials: true, // si planeas usar cookies o auth
+  credentials: true,
 }));
 
 // -----------------------------
@@ -75,7 +80,7 @@ setupSwagger(app); // <-- habilita /api/docs
 app.use('/api/upload', uploadRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/clients', clientsRoutes);
-app.use('/api/invoices', tempRoutes);
+app.use('/api/informes', informesRoutes);
 app.use('/api/invoices', invoicesRoutes);
 
 // 🌐 Health check (opcional)

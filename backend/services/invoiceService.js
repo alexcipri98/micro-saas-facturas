@@ -31,10 +31,23 @@ async function saveInvoice(data, clientAlias, s3Url, rawText, tipoFactura = 'gas
       return Number.isNaN(n) ? null : n;
     };
 
-    // Validar que tipoFactura sea uno de los valores permitidos
+    // Validar tipo de factura
     if (!['gasto', 'ingreso'].includes(tipoFactura)) {
       console.warn(`⚠️ Tipo de factura inválido: ${tipoFactura}, usando 'gasto' por defecto`);
       tipoFactura = 'gasto';
+    }
+
+    // 🔧 Convertir s3://... en https://...
+    let httpsUrl = s3Url;
+    if (s3Url && s3Url.startsWith('s3://')) {
+      // Extraemos bucket y key
+      const match = s3Url.match(/^s3:\/\/([^/]+)\/(.+)$/);
+      if (match) {
+        const bucket = match[1];
+        const key = match[2];
+        // Asumimos región eu-west-1 (ajústala si usas otra)
+        httpsUrl = `https://${bucket}.s3.eu-west-1.amazonaws.com/${key}`;
+      }
     }
 
     const invoice = await prisma.invoice.create({
@@ -47,7 +60,7 @@ async function saveInvoice(data, clientAlias, s3Url, rawText, tipoFactura = 'gas
         importeTotal: sanitizeNumber(data.importeTotal),
         iva: sanitizeNumber(data.iva),
         moneda: data.moneda || 'EUR',
-        s3Url,
+        s3Url: httpsUrl, // ✅ guardamos la versión HTTPS
         extractedText: rawText,
       },
     });

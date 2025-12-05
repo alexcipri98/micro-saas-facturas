@@ -31,6 +31,10 @@ micro-saas-facturas/
 │  ├─ index.js                # Express server entry point
 │  ├─ routes/
 │  │  └─ upload.js            # PDF & image upload routes
+│  │  └─ auth.js              # Authentication for users
+│  │  └─ client.js            # Manage clients
+│  │  └─ invoices.js          # Related with the invoices
+│  │  └─ temp.js              # Generate and export excell
 │  ├─ services/
 │  │  ├─ textractService.js   # AWS Textract integration (OCR)
 │  │  └─ invoiceService.js    # Supabase + Prisma logic
@@ -50,41 +54,59 @@ micro-saas-facturas/
 ---
 
 ## 🧠 Data Model (Prisma)
+
 model Client {
   id        Int       @id @default(autoincrement())
   name      String?
+  /// Email “propietario” o de contacto del cliente (único)
   email     String    @unique
+  /// Alias único que se usa desde el destinatario del correo
+  /// Ejemplo: 'cliente1' en cliente1@inbound.facturalix.com
   alias     String    @unique
-  domain    String?
+  domain    String?   // Dominio opcional
   createdAt DateTime  @default(now())
+
+  /// Relaciones
   invoices  Invoice[]
   users     User[]
+
+  @@index([alias])
 }
 
 model Invoice {
   id             Int       @id @default(autoincrement())
   clientId       Int
+  tipo           String    @default("gasto") // "gasto" o "ingreso"
   proveedor      String?
   numeroFactura  String?
-  fecha          DateTime?
-  importeTotal   Decimal?  @db.Decimal(12,2)
-  iva            Decimal?  @db.Decimal(5,2)
+  fecha          DateTime? // Prisma lo parsea si viene como YYYY-MM-DD
+  importeTotal   Decimal?  @db.Decimal(12, 2)
+  iva            Decimal?  @db.Decimal(12, 2)
   moneda         String?   @default("EUR")
-  s3Url          String?
-  extractedText  String?
+  s3Url          String?   // URL del PDF original en S3
+  extractedText  String?   // OCR bruto (TEXT)
   modelUsed      String    @default("llama3")
   createdAt      DateTime  @default(now())
+
+  /// Relaciones
   client         Client    @relation(fields: [clientId], references: [id])
+
+  /// Índices
+  @@index([clientId, createdAt])
+  @@index([clientId, fecha])
+  @@index([numeroFactura])
 }
 
 model User {
-  id           Int      @id @default(autoincrement())
-  clientId     Int?
-  email        String   @unique
-  passwordHash String
-  role         String   @default("user")
-  createdAt    DateTime @default(now())
-  client       Client?  @relation(fields: [clientId], references: [id])
+  id            Int      @id @default(autoincrement())
+  clientId      Int?
+  email         String   @unique
+  passwordHash  String
+  role          String   @default("user") // admin | viewer | accountant
+  createdAt     DateTime @default(now())
+
+  /// Relaciones
+  client        Client?  @relation(fields: [clientId], references: [id])
 }
 
 ---
