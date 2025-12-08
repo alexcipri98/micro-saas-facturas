@@ -7,7 +7,7 @@ const { authenticateToken, requireSameClientOrAdmin } = require('../middleware/a
 
 /**
  * @swagger
- * /api/invoices/{id}/download:
+ * /invoices/{id}/download:
  *   get:
  *     summary: Obtener un enlace temporal (URL firmada) para descargar la factura desde S3
  *     tags: [Invoices]
@@ -170,7 +170,7 @@ router.get('/:id/download', authenticateToken, requireSameClientOrAdmin, async (
 
 /**
  * @swagger
- * /api/invoices:
+ * /invoices:
  *   get:
  *     summary: Listar facturas (opcionalmente por clientId)
  *     tags: [Invoices]
@@ -224,7 +224,7 @@ router.get('/', authenticateToken, requireSameClientOrAdmin, async (req, res) =>
 
 /**
  * @swagger
- * /api/invoices/{id}:
+ * /invoices/{id}:
  *   get:
  *     summary: Obtener factura por ID
  *     tags: [Invoices]
@@ -260,7 +260,7 @@ router.get('/:id', authenticateToken, async (req, res) => {
 
 /**
  * @swagger
- * /api/invoices:
+ * /invoices:
  *   post:
  *     summary: Crear una factura
  *     tags: [Invoices]
@@ -408,7 +408,7 @@ router.post('/', express.json(), authenticateToken, async (req, res) => {
 
 /**
  * @swagger
- * /api/invoices/{id}:
+ * /invoices/{id}:
  *   put:
  *     summary: Actualizar factura
  *     tags: [Invoices]
@@ -456,7 +456,7 @@ router.put('/:id', express.json(), authenticateToken, async (req, res) => {
 
 /**
  * @swagger
- * /api/invoices/{id}:
+ * /invoices/{id}:
  *   delete:
  *     summary: Eliminar factura
  *     tags: [Invoices]

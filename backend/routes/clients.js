@@ -12,7 +12,7 @@ const { authenticateToken, requireSameClientOrAdmin } = require('../middleware/a
 
 /**
  * @swagger
- * /api/clients:
+ * /clients:
  *   get:
  *     summary: Listar todos los clientes
  *     tags: [Clients]
@@ -40,7 +40,7 @@ router.get('/', authenticateToken, requireSameClientOrAdmin, async (req, res) =>
 
 /**
  * @swagger
- * /api/clients/{id}:
+ * /clients/{id}:
  *   get:
  *     summary: Obtener cliente por ID
  *     tags: [Clients]
@@ -74,7 +74,7 @@ router.get('/:id', async (req, res) => {
 
 /**
  * @swagger
- * /api/clients:
+ * /clients:
  *   post:
  *     summary: Crear un cliente
  *     tags: [Clients]
@@ -116,7 +116,7 @@ router.post('/', express.json(), async (req, res) => {
 
 /**
  * @swagger
- * /api/clients/{id}:
+ * /clients/{id}:
  *   put:
  *     summary: Actualizar cliente
  *     tags: [Clients]
@@ -166,7 +166,7 @@ router.put('/:id', express.json(), async (req, res) => {
 
 /**
  * @swagger
- * /api/clients/{id}:
+ * /clients/{id}:
  *   delete:
  *     summary: Eliminar cliente
  *     tags: [Clients]

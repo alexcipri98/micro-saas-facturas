@@ -18,7 +18,7 @@ const JWT_SECRET = process.env.JWT_SECRET || 'supersecret';
 
 /**
  * @swagger
- * /api/auth/login:
+ * /auth/login:
  *   post:
  *     summary: Iniciar sesión
  *     tags: [Auth]
@@ -108,7 +108,7 @@ router.post('/login', express.json(), async (req, res) => {
 
 /**
  * @swagger
- * /api/auth/register:
+ * /auth/register:
  *   post:
  *     summary: Registrar un nuevo usuario (solo admin)
  *     tags: [Auth]
@@ -167,7 +167,7 @@ router.post('/register', express.json(), authenticateToken, requireAdmin, async 
 
 /**
  * @swagger
- * /api/auth/register-free-trial:
+ * /auth/register-free-trial:
  *   post:
  *     summary: Registro de usuario con plan gratuito (FREE_TRIAL)
  *     description: Crea un nuevo cliente y usuario asociado con un plan de prueba gratuito de 3 meses.
@@ -295,7 +295,7 @@ router.post('/register-free-trial', express.json(), async (req, res) => {
 
 /**
  * @swagger
- * /api/auth/forgot-password:
+ * /auth/forgot-password:
  *   post:
  *     summary: Enviar enlace para restablecer la contraseña
  *     description: Envía un correo electrónico al usuario con un enlace temporal para restablecer su contraseña. El enlace caduca en 30 minutos.
@@ -330,7 +330,7 @@ router.post("/forgot-password", express.json(), async (req, res) => {
 
 /**
  * @swagger
- * /api/auth/reset-password:
+ * /auth/reset-password:
  *   post:
  *     summary: Restablecer la contraseña del usuario
  *     description: Permite actualizar la contraseña de un usuario a partir de un token de recuperación válido y no caducado.

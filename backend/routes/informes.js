@@ -6,10 +6,10 @@ const { authenticateToken, requireSameClientOrAdmin } = require('../middleware/a
 
 /**
  * @swagger
- * /api/invoices/report:
+ * /informes/report:
  *   get:
  *     summary: Generar informe fiscal por período
- *     tags: [Invoices]
+ *     tags: [Informes]
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -112,10 +112,10 @@ const { format } = require('date-fns');
 
 /**
  * @swagger
- * /api/invoices/export:
+ * /informes/export:
  *   get:
  *     summary: Exportar facturas a Excel (.xlsx)
- *     tags: [Invoices]
+ *     tags: [Informes]
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -224,10 +224,10 @@ const PDFDocument = require('pdfkit');
 
 /**
  * @swagger
- * /api/invoices/export/modelo:
+ * /informes/export/modelo:
  *   get:
  *     summary: Generar modelo fiscal (303, 130 o 111)
- *     tags: [Invoices]
+ *     tags: [Informes]
  *     security:
  *       - bearerAuth: []
  *     parameters:
@@ -346,7 +346,7 @@ router.get('/export/modelo', authenticateToken, requireSameClientOrAdmin, async 
 // =========================================================
 /**
  * @swagger
- * /api/informes/export/guia-303:
+ * /informes/export/guia-303:
  *   get:
  *     summary: Generar guía para rellenar el Modelo 303 (IVA Trimestral)
  *     tags: [Informes]
@@ -473,7 +473,7 @@ router.get("/export/guia-303", authenticateToken, requireSameClientOrAdmin, asyn
 
 /**
  * @swagger
- * /api/informes/export/guia-130:
+ * /informes/export/guia-130:
  *   get:
  *     summary: Generar guía para rellenar el Modelo 130 (IRPF Autónomos)
  *     tags: [Informes]
@@ -597,7 +597,7 @@ router.get("/export/guia-130", authenticateToken, requireSameClientOrAdmin, asyn
 
 /**
  * @swagger
- * /api/informes/export/guia-111:
+ * /informes/export/guia-111:
  *   get:
  *     summary: Generar guía para rellenar el Modelo 111 (Retenciones IRPF)
  *     tags: [Informes]
