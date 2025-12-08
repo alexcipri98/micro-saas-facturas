@@ -34,13 +34,17 @@ app.use(
 // 🌍 2. CORS — controla qué frontend puede llamar a la API
 // -----------------------------
 const allowedOrigins = process.env.NODE_ENV === 'production'
-  ? ['https://api.facturalix.com', 'https://facturalix.com', 'https://www.facturalix.com']
+  ? [
+      'https://api.facturalix.com',
+      'https://facturalix.com',
+      'https://www.facturalix.com'
+    ]
   : [
       'http://localhost:5173',
       'http://localhost:3001',
       'http://localhost:3000',
-      'http://localhost:5500',     // ✅ Live Server de VS Code
-      'http://127.0.0.1:5500'      // ✅ Variante habitual en algunos entornos
+      'http://localhost:5500',
+      'http://127.0.0.1:5500'
     ];
 
 app.use(cors({
