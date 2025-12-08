@@ -1,138 +1,220 @@
-# 🧾 PDF Invoice Management Micro-SaaS (Facturalix)
+## 🧾 Facturalix — Automated Invoice Management Micro-SaaS
 
-Facturalix is a serverless Micro-SaaS designed to automatically receive, process, and extract key data from invoices sent by email.
-It integrates AWS SES, S3, Lambda, EC2, Supabase, Textract, and Llama 3 (Ollama) to provide an end-to-end automated invoice ingestion and analysis system.
+Facturalix is a serverless micro-SaaS that automatically receives invoices via email, extracts key data, and stores them in a structured format.
+It integrates AWS SES, S3, Lambda, Textract, Supabase, Prisma, and Llama 3 (Ollama) to deliver a full end-to-end automated system — from inbound emails to intelligent invoice analysis.
 
----
+⸻
 
 ## 🧩 System Overview
 
-Each client is assigned a unique inbound email address, such as:
-    client1@inbound.facturalix.com
-    empresaX@inbound.facturalix.com
+Each client can send invoices by email to a single central inbox (facturas@facturalix.com).
+The system identifies the sender automatically and associates each invoice with the correct client.
 
-When an email is received:
-1.	Amazon SES captures the email and stores it as a .eml file in S3.
-2.	A new-file event triggers the Lambda function ProcessIncomingInvoice.
-3.	Lambda:
-    •	Parses the email with mailparser.
-    •	Extracts PDFs or image attachments.
-    •	Detects the client alias (e.g. client1).
-    •	Sends each attachment to the backend via HTTP POST.
-4.	The backend (running on EC2) uploads the file to S3, extracts text with AWS Textract, analyzes it with Llama 3, and saves structured data in Supabase using Prisma ORM.
+Inbound flow:
+	1.	Amazon SES captures the email and stores it as a .eml file in S3.
+	2.	A Lambda function (ProcessIncomingInvoice) is triggered automatically.
+	3.	The Lambda:
+	•	Parses the .eml with mailparser.
+	•	Extracts PDF or image attachments.
+	•	Detects the sender email (From:) to identify the client.
+	•	Sends each valid attachment to the backend /upload endpoint.
+	4.	The backend (Express on EC2):
+	•	Uploads the file to S3.
+	•	Extracts text with AWS Textract.
+	•	Parses the text semantically with Llama 3.
+	•	Enforces plan limits (FREE_TRIAL, BASIC, PREMIUM, UNLIMITED).
+	•	Saves structured data to Supabase via Prisma ORM.
+	•	Sends email notifications when limits are reached or trials expire.
 
----
+⸻
+
+## 🧱 Core Features
+
+✅ Email ingestion via AWS SES + Lambda
+✅ Smart invoice parsing (Textract + Llama 3 or GPT)
+✅ Free trial system (90-day FREE_TRIAL plan)
+✅ Plan-based limits (number of invoices/month)
+✅ Email notifications when limits/trials expire
+✅ Full authentication system (JWT)
+✅ Password recovery via secure email link
+✅ REST API with Swagger documentation
+✅ Frontend (Next.js) for login, signup, and dashboard
 
 ## 🗂 Project Structure
 
 micro-saas-facturas/
-├─ frontend/             # Next.js app with React and TailwindCSS
+├─ frontend/
+│  ├─ assets/              # HTML, CSS, JS (login, register, etc.)
+│  ├─ login.html           # Login page
+│  ├─ registro.html        # Free trial signup
+│  ├─ recuperar.html       # Password reset page
+│  ├─ suscripcion.html     # Subscription management (Stripe integration soon)
+│  └─ assets/js/
+│     ├─ login.js          # Handles login + JWT
+│     ├─ registro.js       # Handles FREE_TRIAL signup
+│     ├─ recuperar.js      # Handles password recovery flow
+│     └─ config.js         # Backend URL config
+│
 ├─ backend/
-│  ├─ index.js                # Express server entry point
+│  ├─ index.js             # Express entry point
 │  ├─ routes/
-│  │  └─ upload.js            # PDF & image upload routes
-│  │  └─ auth.js              # Authentication for users
-│  │  └─ client.js            # Manage clients
-│  │  └─ invoices.js          # Related with the invoices
-│  │  └─ temp.js              # Generate and export excell
+│  │  ├─ auth.js           # Login, register, reset password
+│  │  ├─ upload.js         # PDF/image upload + LLM parsing
+│  │  ├─ invoices.js       # CRUD for invoices + plan limit check
+│  │  ├─ client.js         # Manage clients
+│  │  └─ temp.js           # Export invoices to Excel
 │  ├─ services/
-│  │  ├─ textractService.js   # AWS Textract integration (OCR)
-│  │  └─ invoiceService.js    # Supabase + Prisma logic
+│  │  ├─ prismaClient.js   # Prisma instance
+│  │  ├─ invoiceService.js # Save invoices + enforce plan limits
+│  │  ├─ textractService.js# AWS Textract OCR
+│  │  └─ emailService.js   # Nodemailer email logic
 │  ├─ utils/
-│  │  ├─ pdfConverter.js      # PDF → image conversion utilities
-│  │  └─ llmParser.js         # Uses Llama 3 or GPT for parsing
+│  │  ├─ pdfConverter.js   # PDF → image conversion
+│  │  └─ llmParser.js      # Llama 3 or GPT invoice parser
 │  ├─ prisma/
-│  │  └─ schema.prisma        # Database schema (Client, Invoice, User)
-│  ├─ scripts/
-│  │  └─ createClient.js      # Script to create clients in the DB
-│  ├─ uploads/                # Temporary PDF storage
-│  ├─ .env                    # local env example (DO NOT COMMIT)
-│  └─ package.json
-├─ infra/                    # AWS infrastructure (SES, S3, Lambda)
+│  │  └─ schema.prisma     # DB schema (Client, Invoice, User)
+│  ├─ uploads/             # Temp local uploads
+│  └─ .env.example         # Example env config
+│
+├─ infra/
+│  ├─ lambda.js            # ProcessIncomingInvoice Lambda (SES → S3 → backend)
+│  ├─ ses.json             # SES inbound rule set
+│  └─ policy.json          # IAM roles and permissions
 └─ README.md
 
 ---
 
 ## 🧠 Data Model (Prisma)
 
-model Client {
-  id        Int       @id @default(autoincrement())
-  name      String?
-  /// Email “propietario” o de contacto del cliente (único)
-  email     String    @unique
-  /// Alias único que se usa desde el destinatario del correo
-  /// Ejemplo: 'cliente1' en cliente1@inbound.facturalix.com
-  alias     String    @unique
-  domain    String?   // Dominio opcional
-  createdAt DateTime  @default(now())
+generator client {
+  provider = "prisma-client-js"
+}
 
-  /// Relaciones
-  invoices  Invoice[]
-  users     User[]
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+/// Cliente/empresa
+model Client {
+  id          Int        @id @default(autoincrement())
+  name        String?
+  email       String     @unique
+  alias       String     @unique
+  domain      String?
+  createdAt   DateTime   @default(now())
+  plan        PlanType   @default(FREE_TRIAL)
+  trialEndsAt DateTime?  @db.Timestamptz(6)
+  invoices    Invoice[]
+  UsageLog    UsageLog[]
+  users       User[]
 
   @@index([alias])
 }
 
+/// Factura procesada
 model Invoice {
-  id             Int       @id @default(autoincrement())
-  clientId       Int
-  tipo           String    @default("gasto") // "gasto" o "ingreso"
-  proveedor      String?
-  numeroFactura  String?
-  fecha          DateTime? // Prisma lo parsea si viene como YYYY-MM-DD
-  importeTotal   Decimal?  @db.Decimal(12, 2)
-  iva            Decimal?  @db.Decimal(12, 2)
-  moneda         String?   @default("EUR")
-  s3Url          String?   // URL del PDF original en S3
-  extractedText  String?   // OCR bruto (TEXT)
-  modelUsed      String    @default("llama3")
-  createdAt      DateTime  @default(now())
+  id            Int        @id @default(autoincrement())
+  clientId      Int
+  proveedor     String?
+  numeroFactura String?
+  fecha         DateTime?
+  importeTotal  Decimal?   @db.Decimal(12, 2)
+  iva           Decimal?   @db.Decimal(12, 2)
+  moneda        String?    @default("EUR")
+  s3Url         String?
+  extractedText String?
+  modelUsed     String     @default("llama3")
+  createdAt     DateTime   @default(now())
+  tipo          String?
+  client        Client     @relation(fields: [clientId], references: [id])
+  UsageLog      UsageLog[]
 
-  /// Relaciones
-  client         Client    @relation(fields: [clientId], references: [id])
-
-  /// Índices
   @@index([clientId, createdAt])
   @@index([clientId, fecha])
   @@index([numeroFactura])
 }
 
 model User {
-  id            Int      @id @default(autoincrement())
-  clientId      Int?
-  email         String   @unique
-  passwordHash  String
-  role          String   @default("user") // admin | viewer | accountant
-  createdAt     DateTime @default(now())
+  id             Int             @id @default(autoincrement())
+  clientId       Int?
+  email          String          @unique
+  passwordHash   String
+  role           String          @default("user")
+  createdAt      DateTime        @default(now())
+  PasswordResets PasswordReset[]
+  client         Client?         @relation(fields: [clientId], references: [id])
+}
 
-  /// Relaciones
-  client        Client?  @relation(fields: [clientId], references: [id])
+/// This model contains row level security and requires additional setup for migrations. Visit https://pris.ly/d/row-level-security for more info.
+model leads {
+  id         BigInt    @id @default(autoincrement())
+  name       String?
+  email      String?   @unique
+  created_at DateTime? @default(now()) @db.Timestamptz(6)
+}
+
+model PasswordReset {
+  id        Int      @id @default(autoincrement())
+  token     String   @unique
+  userId    Int
+  expiresAt DateTime
+  user      User     @relation(fields: [userId], references: [id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model UsageLog {
+  id        Int       @id @default(autoincrement())
+  clientId  Int
+  invoiceId Int?
+  action    String    @default("CREATE_INVOICE")
+  status    String
+  message   String?
+  createdAt DateTime? @default(now()) @db.Timestamptz(6)
+  Client    Client    @relation(fields: [clientId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  Invoice   Invoice?  @relation(fields: [invoiceId], references: [id], onUpdate: NoAction)
+
+  @@index([clientId], map: "idx_usagelog_client")
+  @@index([createdAt], map: "idx_usagelog_createdAt")
+}
+
+enum PlanType {
+  FREE_TRIAL
+  BASIC
+  PREMIUM
+  UNLIMITED
 }
 
 ---
 
 ## ⚙️ Technologies Used
 
-Frontend
-	•	Next.js 14
-	•	React + TypeScript
-	•	TailwindCSS
-
 Backend
 	•	Node.js + Express
-	•	AWS SDK v3
-	•	Multer for file uploads
-	•	Prisma ORM
-	•	Supabase (PostgreSQL)
-	•	Llama 3 (via Ollama) or OpenAI GPT
+	•	Prisma ORM + Supabase (PostgreSQL)
+	•	AWS SDK v3 (S3, Textract)
+	•	Nodemailer (SMTP for transactional emails)
+	•	Llama 3 via Ollama (or OpenAI GPT fallback)
+	•	JSON Web Tokens (JWT)
+	•	Swagger UI for API docs
 
-Cloud Services
-	•	Amazon SES → email intake
-	•	Amazon S3 → raw .eml & invoice storage
-	•	AWS Lambda → serverless event handler
-	•	AWS Textract → OCR text extraction
-	•	Amazon CloudWatch → logging and metrics
-	•	EC2 → backend runtime
+Frontend
+	•	Vanilla JS + HTML + TailwindCSS
+	•	JWT-based session storage
+	•	Minimal onboarding flow:
+	•	Login
+	•	Register (FREE_TRIAL)
+	•	Forgot password
+	•	Subscription page (Stripe integration soon)
+
+Cloud Stack
+	•	AWS SES (email intake)
+	•	AWS S3 (inbound + processed files)
+	•	AWS Lambda (serverless processor)
+	•	AWS Textract (OCR extraction)
+	•	AWS CloudWatch (logs)
+	•	EC2 (backend host)
+	•	Supabase (managed PostgreSQL)
 
 ---
 
@@ -151,12 +233,19 @@ Cloud Services
 3. Create a `.env` file with your AWS and DB credentials (example keys):
 
 ```
-AWS_ACCESS_KEY_ID=your_access_key
-AWS_SECRET_ACCESS_KEY=your_secret_key
+DATABASE_URL=postgresql://<user>:<pass>@aws-1-eu-west-1.pooler.supabase.com:5432/postgres
+JWT_SECRET=your_secret
+SMTP_HOST=smtp.yourprovider.com
+SMTP_PORT=587
+SMTP_USER=no-reply@facturalix.com
+SMTP_PASS=yourpassword
+AWS_ACCESS_KEY_ID=your_key
+AWS_SECRET_ACCESS_KEY=your_secret
 AWS_REGION=eu-west-1
 AWS_BUCKET=micro-saas-facturas-alex-euwest1
-BACKEND_URL=http://your-ec2-ip:3001/upload
-DATABASE_URL=postgresql://postgres.<id>:<password>@aws-1-eu-west-1.pooler.supabase.com:5432/postgres
+LLM_PROVIDER=ollama
+OLLAMA_HOST=http://localhost:11434
+BACKEND_URL=http://<ec2-ip>:3001/upload
 ```
 
 4. Run the backend:
@@ -190,31 +279,14 @@ Then update the backend endpoint inside your frontend upload component.
 	•	Supabase: PostgreSQL managed DB
 	•	Frontend: optional Next.js client for upload testing
 
-# LLM configuration
-LLM_PROVIDER=ollama      # or "openai"
-OLLAMA_HOST=http://localhost:11434
-OPENAI_API_KEY=your_openai_key_if_used
+## 📧 Email Automation
 
-4.	Run the backend server:
-    node index.js
-The backend will be available at: http://localhost:3001
+Handled by services/emailService.js via Nodemailer:
+	•	🔐 Password reset (secure link, 30 min expiry)
+	•	⚠️ Plan limit reached notification
+	•	🕓 Trial expired notification (uses same template as limit reached)
 
-### 📱 Accessing from Another Device
-
-You can access your frontend from any device on the same Wi-Fi network:
-1.	Find your local IP:
-ipconfig getifaddr en0
-
-2.	Start Next.js listening on all interfaces:
-npm run dev -- -H 0.0.0.0
-
-3. Visit from another device
-http://192.168.1.45:3000
-
-4.	Update the backend URL in your frontend (page.tsx):
-const res = await axios.post('http://192.168.1.45:3001/upload', formData, {
-  headers: { 'Content-Type': 'multipart/form-data' },
-});
+SMTP is configurable; defaults to port 587 (STARTTLS).
 
 -----
 
@@ -262,29 +334,8 @@ Example test coverage:
 
 ⸻
 
-### 🗺 Roadmap
-	1.	Deploy Llama 3 on GPU EC2 with a private API
-	2.	Add client authentication and registration
-	3.	Build an admin dashboard
-	4.	Automate Lambda deployments with GitHub Actions
-	5.	Add centralized logging and cost alerts
-	6.	Expand alias management for business clients
-
-----
-
-### 🧠 Next Steps
-	•	Enhance LLM prompts for better accuracy across invoice formats.
-	•	Add automatic confidence scoring and fallback parsing.
-	•	Store structured invoice data in a database (PostgreSQL or DynamoDB).
-	•	Add user authentication and invoice dashboard.
-	•	CI/CD pipeline with GitHub Actions.
-	•	Deploy to AWS (Elastic Beanstalk, ECS, or Lambda).
-
-⸻
-
 ### 🧩 Notes
 	•	Never commit your .env file.
 	•	AWS SDK has been upgraded to v3 for long-term support.
 	•	Temporary image files are created and automatically deleted after processing.
 	•	Supports both PDFs and images (JPG/PNG) for maximum compatibility.
-	•	Llama 3 (via Ollama) runs fully locally for privacy-friendly parsing.
