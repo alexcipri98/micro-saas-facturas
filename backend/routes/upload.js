@@ -55,8 +55,7 @@ const router = express.Router();
  *                   $ref: '#/components/schemas/Invoice'
  */
 router.post('/', upload.single('file'), async (req, res) => {
-  const clientAlias = req.body.clientAlias || "facturas";
-  const tipoFactura = req.body.tipoFactura || "gasto"; // 👈 Nuevo
+  const tipoFactura = req.body.tipoFactura || "gasto";
 
   if (!req.file) {
     return res.status(400).json({ message: 'No file received.' });
@@ -65,21 +64,28 @@ router.post('/', upload.single('file'), async (req, res) => {
   try {
     console.log(`📂 Processing file: ${req.file.originalname}`);
 
-    // 🔍 Buscar cliente por alias
+    // 🔍 Buscar cliente por email (enviado por la Lambda)
     const clientEmail = req.body.clientEmail?.toLowerCase();
+    if (!clientEmail) {
+      return res.status(400).json({ message: "Client email not provided in request." });
+    }
+
     const client = await prisma.client.findUnique({
       where: { email: clientEmail },
     });
 
     if (!client) {
-      return res.status(400).json({ message: `Cliente no encontrado para alias '${clientAlias}'` });
+      console.warn(`❌ Cliente no encontrado para email '${clientEmail}'`);
+      return res.status(400).json({ message: `Cliente no encontrado para email '${clientEmail}'` });
     }
+
+    console.log(`📧 Upload received from client '${client.name}' (${client.email})`);
 
     const plan = client.plan || 'FREE_TRIAL';
 
     // ⚠️ 1️⃣ Verificar si el plan FREE_TRIAL está caducado
     if (plan === 'FREE_TRIAL' && client.trialEndsAt && new Date(client.trialEndsAt) < new Date()) {
-      console.warn(`🚫 Cliente '${clientAlias}' tiene el FREE_TRIAL caducado (${client.trialEndsAt})`);
+      console.warn(`🚫 Cliente '${client.email}' tiene el FREE_TRIAL caducado (${client.trialEndsAt})`);
 
       try {
         await sendPlanLimitReachedEmail(
@@ -110,7 +116,7 @@ router.post('/', upload.single('file'), async (req, res) => {
 
     // Step 3️⃣ - Guardar en BD
     const s3Url = `s3://${process.env.AWS_BUCKET}/uploads/${req.file.filename}`;
-    const invoice = await saveInvoice(parsedData, clientAlias, s3Url, rawText, tipoFactura);
+    const invoice = await saveInvoice(parsedData, client.alias, s3Url, rawText, tipoFactura);
 
     res.json({
       message: "✅ Invoice processed and saved successfully.",
