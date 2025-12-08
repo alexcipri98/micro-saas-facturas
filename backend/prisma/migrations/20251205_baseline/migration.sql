@@ -1,0 +1,1 @@
+-- baseline migration - marks existing schema as the starting point

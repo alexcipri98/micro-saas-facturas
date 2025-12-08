@@ -6,6 +6,7 @@
 
 const express = require('express');
 const path = require('path');
+const prisma = require('../services/prismaClient');
 const upload = require('../middleware/uploadMiddleware');
 const { processDocument } = require('../services/textractService');
 const { parseInvoiceWithLLM } = require('../utils/llmParser');
@@ -63,6 +64,42 @@ router.post('/', upload.single('file'), async (req, res) => {
 
   try {
     console.log(`📂 Processing file: ${req.file.originalname}`);
+
+    // 🔍 Buscar cliente por alias
+    const clientEmail = req.body.clientEmail?.toLowerCase();
+    const client = await prisma.client.findUnique({
+      where: { email: clientEmail },
+    });
+
+    if (!client) {
+      return res.status(400).json({ message: `Cliente no encontrado para alias '${clientAlias}'` });
+    }
+
+    const plan = client.plan || 'FREE_TRIAL';
+
+    // ⚠️ 1️⃣ Verificar si el plan FREE_TRIAL está caducado
+    if (plan === 'FREE_TRIAL' && client.trialEndsAt && new Date(client.trialEndsAt) < new Date()) {
+      console.warn(`🚫 Cliente '${clientAlias}' tiene el FREE_TRIAL caducado (${client.trialEndsAt})`);
+
+      try {
+        await sendPlanLimitReachedEmail(
+          client.email,
+          client.name || client.alias || '',
+          plan,
+          0,
+          0
+        );
+      } catch (mailErr) {
+        console.error('❌ Error enviando aviso de trial expirado:', mailErr);
+      }
+
+      return res.status(403).json({
+        error: 'TRIAL_EXPIRED',
+        message: 'Tu periodo de prueba gratuito ha finalizado. Amplía tu suscripción para seguir subiendo facturas.',
+        plan,
+        expiredAt: client.trialEndsAt,
+      });
+    }
 
     // Step 1️⃣ - Extraer texto con Textract
     const rawText = await processDocument(path.join(__dirname, '../uploads', req.file.filename));

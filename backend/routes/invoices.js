@@ -1,6 +1,7 @@
 const express = require('express');
 const router = express.Router();
 const prisma = require('../services/prismaClient');
+const { sendPlanLimitReachedEmail } = require('../services/emailService');
 
 const { authenticateToken, requireSameClientOrAdmin } = require('../middleware/auth');
 
@@ -37,6 +38,50 @@ const { authenticateToken, requireSameClientOrAdmin } = require('../middleware/a
  */
 const { S3Client, GetObjectCommand } = require('@aws-sdk/client-s3');
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
+
+// 🔹 Tabla de límites mensuales
+const PLAN_LIMITS = {
+  FREE_TRIAL: 20,
+  BASIC: 50,
+  PREMIUM: 200,
+  UNLIMITED: Infinity,
+};
+
+// 🔹 Helper: verificar si el cliente alcanzó su límite mensual
+async function checkInvoiceLimit(clientId) {
+  const client = await prisma.client.findUnique({
+    where: { id: clientId },
+    select: { plan: true },
+  });
+
+  if (!client) throw new Error("Cliente no encontrado.");
+
+  const limit = PLAN_LIMITS[client.plan] ?? 0;
+  if (limit === Infinity) return { allowed: true };
+
+  // Contar facturas del mes actual
+  const startOfMonth = new Date();
+  startOfMonth.setDate(1);
+  startOfMonth.setHours(0, 0, 0, 0);
+
+  const count = await prisma.invoice.count({
+    where: {
+      clientId,
+      createdAt: { gte: startOfMonth },
+    },
+  });
+
+  if (count >= limit) {
+    return {
+      allowed: false,
+      plan: client.plan,
+      current: count,
+      limit,
+    };
+  }
+
+  return { allowed: true, plan: client.plan, current: count, limit };
+}
 
 const s3 = new S3Client({
   region: 'eu-west-1',
@@ -252,10 +297,96 @@ router.post('/', express.json(), authenticateToken, async (req, res) => {
       tipo,
     } = req.body;
 
+    // 1️⃣ Resolver el cliente
+    const resolvedClientId = clientId ? parseInt(clientId, 10) : req.clientId;
+
+    if (!resolvedClientId) {
+      return res.status(400).json({ error: 'clientId requerido.' });
+    }
+
+    const client = await prisma.client.findUnique({
+      where: { id: resolvedClientId },
+    });
+
+    if (!client) {
+      return res.status(400).json({ error: 'Cliente no encontrado.' });
+    }
+
+    const plan = client.plan || 'FREE_TRIAL';
+    const limit = PLAN_LIMITS[plan] ?? 0;
+
+    // ⚠️ 1. Verificar si el plan FREE_TRIAL está caducado
+    if (plan === 'FREE_TRIAL' && client.trialEndsAt && new Date(client.trialEndsAt) < new Date()) {
+      console.warn(`🚫 Cliente '${client.name || client.id}' tiene el FREE_TRIAL caducado (${client.trialEndsAt})`);
+
+      try {
+        await sendPlanLimitReachedEmail(
+          client.email,
+          client.name || client.alias || '',
+          plan,
+          0,
+          0
+        );
+      } catch (mailErr) {
+        console.error('❌ Error enviando aviso de trial expirado:', mailErr);
+      }
+
+      return res.status(403).json({
+        error: 'TRIAL_EXPIRED',
+        message:
+          'Tu periodo de prueba gratuito ha finalizado. Amplía tu suscripción para seguir subiendo facturas.',
+        plan,
+        expiredAt: client.trialEndsAt,
+      });
+    }
+
+    // 2️⃣ Si el plan es ilimitado, no comprobamos nada
+    if (limit !== Infinity) {
+      const now = new Date();
+      const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+      const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+
+      const currentCount = await prisma.invoice.count({
+        where: {
+          clientId: client.id,
+          createdAt: {
+            gte: monthStart,
+            lte: monthEnd,
+          },
+        },
+      });
+
+      // 3️⃣ Si ya está en o por encima del límite → no crear factura + email
+      if (currentCount >= limit) {
+        // Enviar correo de aviso (no bloqueante si falla)
+        try {
+          await sendPlanLimitReachedEmail(
+            client.email,
+            client.name || client.alias || '',
+            plan,
+            limit,
+            currentCount
+          );
+        } catch (mailErr) {
+          console.error('❌ Error enviando email de límite alcanzado:', mailErr);
+        }
+
+        return res.status(403).json({
+          error: 'PLAN_LIMIT_REACHED',
+          message:
+            'Has alcanzado el límite de facturas de tu plan. Amplía tu suscripción para seguir subiendo facturas.',
+          plan,
+          limit,
+          currentCount,
+        });
+      }
+    }
+
+    // 4️⃣ Si no ha llegado al límite → crear factura normalmente
     const invoice = await prisma.invoice.create({
       data: {
-        clientId: clientId ? parseInt(clientId, 10) : undefined,
-        tipo: tipo === 'ingreso' ? 'ingreso' : 'gasto', // ✅ default seguro
+        clientId: resolvedClientId,
+        tipo: tipo === 'ingreso' ? 'ingreso' : 'gasto',
         proveedor: proveedor || null,
         numeroFactura: numeroFactura || null,
         fecha: fecha ? new Date(fecha) : null,

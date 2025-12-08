@@ -54,17 +54,35 @@ const JWT_SECRET = process.env.JWT_SECRET || 'supersecret';
  *                       type: string
  *                     clientId:
  *                       type: integer
+ *                 trialStatus:
+ *                   type: string
+ *                   enum: [active, expired, not_applicable]
+ *                   description: Estado del periodo de prueba (si aplica)
  */
 router.post('/login', express.json(), async (req, res) => {
   const { email, password } = req.body;
   if (!email || !password) return res.status(400).json({ error: 'Email y contraseña requeridos' });
 
   try {
-    const user = await prisma.user.findUnique({ where: { email } });
+    const user = await prisma.user.findUnique({
+      where: { email },
+      include: { client: true },
+    });
+
     if (!user) return res.status(401).json({ error: 'Credenciales inválidas' });
 
     const valid = await bcrypt.compare(password, user.passwordHash);
     if (!valid) return res.status(401).json({ error: 'Credenciales inválidas' });
+
+    // Verificar estado del periodo de prueba
+    let trialStatus = "not_applicable";
+    if (user.client?.plan === "FREE_TRIAL") {
+      if (user.client.trialEndsAt && new Date(user.client.trialEndsAt) < new Date()) {
+        trialStatus = "expired";
+      } else {
+        trialStatus = "active";
+      }
+    }
 
     const token = jwt.sign(
       { id: user.id, email: user.email, role: user.role, clientId: user.clientId },
@@ -74,7 +92,13 @@ router.post('/login', express.json(), async (req, res) => {
 
     res.json({
       token,
-      user: { id: user.id, email: user.email, role: user.role, clientId: user.clientId },
+      user: {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+        clientId: user.clientId,
+      },
+      trialStatus,
     });
   } catch (err) {
     console.error('❌ Error en login:', err);
@@ -138,6 +162,134 @@ router.post('/register', express.json(), authenticateToken, requireAdmin, async 
   } catch (err) {
     console.error('❌ Error en registro:', err);
     res.status(500).json({ error: 'Error en registro' });
+  }
+});
+
+/**
+ * @swagger
+ * /api/auth/register-free-trial:
+ *   post:
+ *     summary: Registro de usuario con plan gratuito (FREE_TRIAL)
+ *     description: Crea un nuevo cliente y usuario asociado con un plan de prueba gratuito de 3 meses.
+ *     tags: [Auth]
+ *     requestBody:
+ *       required: true
+ *       content:
+ *         application/json:
+ *           schema:
+ *             type: object
+ *             properties:
+ *               email:
+ *                 type: string
+ *                 example: "nuevo@cliente.com"
+ *               password:
+ *                 type: string
+ *                 example: "claveSegura123"
+ *               name:
+ *                 type: string
+ *                 example: "Mi Empresa S.L."
+ *               domain:
+ *                 type: string
+ *                 example: "miempresa.com"
+ *     responses:
+ *       201:
+ *         description: Usuario registrado correctamente
+ *         content:
+ *           application/json:
+ *             schema:
+ *               type: object
+ *               properties:
+ *                 message:
+ *                   type: string
+ *                   example: Usuario registrado con plan gratuito de 3 meses.
+ *                 token:
+ *                   type: string
+ *                 user:
+ *                   type: object
+ *                   properties:
+ *                     id:
+ *                       type: integer
+ *                     email:
+ *                       type: string
+ *                     role:
+ *                       type: string
+ *                     clientId:
+ *                       type: integer
+ *                 client:
+ *                   type: object
+ *                   properties:
+ *                     id:
+ *                       type: integer
+ *                     plan:
+ *                       type: string
+ *                       enum: [FREE_TRIAL, BASIC, PREMIUM, UNLIMITED]
+ *                     trialEndsAt:
+ *                       type: string
+ *                       format: date-time
+ */
+router.post('/register-free-trial', express.json(), async (req, res) => {
+  const { email, password, name, domain } = req.body;
+
+  if (!email || !password) {
+    return res.status(400).json({ error: 'Email y contraseña requeridos' });
+  }
+
+  try {
+    const existing = await prisma.user.findUnique({ where: { email } });
+    if (existing) return res.status(400).json({ error: 'El email ya está registrado' });
+
+    // Calcular fecha de finalización del trial (90 días desde hoy)
+    const trialEndsAt = new Date();
+    trialEndsAt.setDate(trialEndsAt.getDate() + 90);
+
+    // Crear cliente con plan FREE_TRIAL
+    const client = await prisma.client.create({
+      data: {
+        name: name || 'Nuevo Cliente',
+        email,
+        alias: email.split('@')[0] + Date.now(), // alias único
+        domain: domain || null,
+        plan: 'FREE_TRIAL',
+        trialEndsAt,
+      },
+    });
+
+    // Crear usuario vinculado al cliente
+    const passwordHash = await bcrypt.hash(password, 10);
+    const user = await prisma.user.create({
+      data: {
+        email,
+        passwordHash,
+        role: 'user',
+        clientId: client.id,
+      },
+    });
+
+    // Generar token JWT
+    const token = jwt.sign(
+      { id: user.id, email: user.email, role: user.role, clientId: client.id },
+      JWT_SECRET,
+      { expiresIn: '7d' }
+    );
+
+    res.status(201).json({
+      message: 'Usuario registrado con plan gratuito de 3 meses.',
+      token,
+      user: {
+        id: user.id,
+        email: user.email,
+        role: user.role,
+        clientId: client.id,
+      },
+      client: {
+        id: client.id,
+        plan: client.plan,
+        trialEndsAt: client.trialEndsAt,
+      },
+    });
+  } catch (err) {
+    console.error('❌ Error en registro free-trial:', err);
+    res.status(500).json({ error: 'Error al registrar usuario de prueba.' });
   }
 });
 
