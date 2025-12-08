@@ -12,10 +12,7 @@ const options = {
     },
     servers: [
       {
-        url:
-          process.env.NODE_ENV === 'production'
-            ? 'https://api.facturalix.com'
-            : 'http://localhost:3001',
+        url: '/api',
         description: 'Servidor API',
       },
     ],
