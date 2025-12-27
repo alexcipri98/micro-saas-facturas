@@ -15,7 +15,7 @@ const { parseInvoiceWithLLM } = require('../utils/llmParser');
 const { saveInvoice } = require('../services/invoiceService');
 const { uploadFileToS3 } = require('../services/s3Service');
 const { authenticateToken, requireSameClientOrAdmin } = require('../middleware/auth');
-const { lambdaAuth } = require('../middleware/lambdaAuth');
+const lambdaAuth = require('../middleware/lambdaAuth');
 const router = express.Router();
 
 /**
