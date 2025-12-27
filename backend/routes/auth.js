@@ -322,7 +322,7 @@ router.post('/register-free-trial', express.json(), async (req, res) => {
     });
   } catch (err) {
     console.error('❌ Error en registro free-trial:', err);
-    res.status(500).json({ error: 'Error al registrar usuario de prueba.' });
+    res.status(500).json({ error: 'Error al registrar usuario.' });
   }
 });
 
