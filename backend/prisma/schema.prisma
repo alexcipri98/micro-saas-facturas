@@ -9,17 +9,20 @@ datasource db {
 
 /// Cliente/empresa
 model Client {
-  id          Int        @id @default(autoincrement())
-  name        String?
-  email       String     @unique
-  alias       String     @unique
-  domain      String?
-  createdAt   DateTime   @default(now())
-  plan        PlanType   @default(FREE_TRIAL)
-  trialEndsAt DateTime?  @db.Timestamptz(6)
-  invoices    Invoice[]
-  UsageLog    UsageLog[]
-  users       User[]
+  id                 Int                @id @default(autoincrement())
+  name               String?
+  email              String             @unique
+  alias              String             @unique
+  domain             String?
+  createdAt          DateTime           @default(now())
+  plan               PlanType           @default(FREE_TRIAL)
+  trialEndsAt        DateTime?          @db.Timestamptz(6)
+  deletedAt          DateTime?          @db.Timestamptz(6)
+  subscriptionStatus SubscriptionStatus @default(TRIAL)
+  canceledAt         DateTime?          @db.Timestamptz(6)
+  invoices           Invoice[]
+  UsageLog           UsageLog[]
+  users              User[]
 
   @@index([alias])
 }
@@ -95,4 +98,11 @@ enum PlanType {
   BASIC
   PREMIUM
   UNLIMITED
+}
+
+enum SubscriptionStatus {
+  TRIAL
+  ACTIVE
+  PAST_DUE
+  CANCELED
 }

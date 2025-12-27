@@ -72,6 +72,7 @@ const apiLimiter = rateLimit({
 
 app.use('/api', apiLimiter);
 
+app.set('trust proxy', 1);
 // -----------------------------
 // 🧱 4. Body parser seguro (evita payloads enormes)
 // -----------------------------

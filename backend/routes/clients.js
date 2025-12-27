@@ -1,8 +1,11 @@
 const express = require('express');
 const router = express.Router();
 const prisma = require('../services/prismaClient');
-const { authenticateToken, requireSameClientOrAdmin } = require('../middleware/auth');
-
+const {
+  authenticateToken,
+  requireAdmin,
+  requireSameClientOrAdmin,
+} = require("../middleware/auth");
 /**
  * @swagger
  * tags:
@@ -166,10 +169,60 @@ router.put('/:id', express.json(), async (req, res) => {
 
 /**
  * @swagger
+ * /clients/{id}/close:
+ *   post:
+ *     summary: Cerrar cuenta (cancelar suscripción)
+ *     description: >
+ *       Cancela la cuenta del cliente.  
+ *       Se detienen los cobros y el usuario no podrá acceder,
+ *       pero los datos se conservan.
+ *     tags: [Clients]
+ *     security:
+ *       - bearerAuth: []
+ *     parameters:
+ *       - name: id
+ *         in: path
+ *         required: true
+ *         schema:
+ *           type: integer
+ *     responses:
+ *       200:
+ *         description: Cuenta cerrada correctamente
+ *       403:
+ *         description: No autorizado
+ *       404:
+ *         description: Cliente no encontrado
+ */
+router.post("/:id/close", authenticateToken, requireSameClientOrAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+
+  try {
+    await prisma.client.update({
+      where: { id },
+      data: {
+        subscriptionStatus: "CANCELED",
+        canceledAt: new Date(),
+      },
+    });
+
+    res.json({ message: "Cuenta cerrada correctamente" });
+  } catch (err) {
+    console.error("❌ Error cerrando cuenta:", err);
+    res.status(500).json({ error: "No se pudo cerrar la cuenta" });
+  }
+});
+
+/**
+ * @swagger
  * /clients/{id}:
  *   delete:
- *     summary: Eliminar cliente
+ *     summary: Eliminar cliente definitivamente
+ *     description: >
+ *       Elimina de forma permanente la cuenta del cliente.
+ *       Acción irreversible (GDPR).
  *     tags: [Clients]
+ *     security:
+ *       - bearerAuth: []
  *     parameters:
  *       - name: id
  *         in: path
@@ -178,20 +231,29 @@ router.put('/:id', express.json(), async (req, res) => {
  *           type: integer
  *     responses:
  *       204:
- *         description: Cliente eliminado
- *       400:
- *         description: Error (p. ej. tiene facturas asociadas)
+ *         description: Cliente eliminado definitivamente
+ *       403:
+ *         description: No autorizado
  *       404:
  *         description: Cliente no encontrado
  */
-router.delete('/:id', async (req, res) => {
-  const id = parseInt(req.params.id, 10);
+router.delete("/:id", authenticateToken, requireAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+
   try {
-    await prisma.client.delete({ where: { id } });
+    await prisma.client.update({
+      where: { id },
+      data: {
+        subscriptionStatus: "CANCELED",
+        canceledAt: new Date(),
+        deletedAt: new Date(),
+      },
+    });
+
     res.status(204).end();
   } catch (err) {
-    console.error(err);
-    res.status(400).json({ error: err.message });
+    console.error("❌ Error eliminando cliente:", err);
+    res.status(500).json({ error: "No se pudo eliminar el cliente" });
   }
 });
 

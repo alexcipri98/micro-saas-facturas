@@ -13,8 +13,9 @@ function authenticateToken(req, res, next) {
 
   jwt.verify(token, JWT_SECRET, (err, user) => {
     if (err) return res.status(403).json({ error: 'Token inválido' });
+    console.log("✅ [authenticateToken] Token decodificado:", user);
     req.user = user;
-    next();
+    next(); // 👈 OBLIGATORIO para pasar a requireSameClientOrAdmin
   });
 }
 
@@ -32,28 +33,30 @@ function requireAdmin(req, res, next) {
  * Middleware para restringir acceso a los datos de su propio cliente
  */
 function requireSameClientOrAdmin(req, res, next) {
-  const { user } = req;
+  console.log("➡️ [requireSameClientOrAdmin] req.user:", req.user);
 
-  // Si es admin → acceso completo
+  if (!req || !req.user) {
+    console.error('❌ req.user es undefined dentro de requireSameClientOrAdmin');
+    return res.status(500).json({ error: 'Middleware mal configurado' });
+  }
+
+  const user = req.user; // 👈 sin desestructurar
+
   if (user.role === 'admin') return next();
 
-  // Si no tiene clientId asignado → no puede acceder
   if (!user.clientId) {
     return res.status(403).json({ error: 'Usuario sin cliente asignado' });
   }
 
-  // Buscar clientId en la request
   const clientIdFromRequest = parseInt(
-    req.params.clientId || req.query.clientId || req.body.clientId,
+    req.params?.clientId || req.query?.clientId || req.body?.clientId || '',
     10
   );
 
-  // Si la petición hace referencia a otro clientId → prohibido
   if (clientIdFromRequest && clientIdFromRequest !== user.clientId) {
     return res.status(403).json({ error: 'Acceso no autorizado a este cliente' });
   }
 
-  // Guardar clientId en req para usar en las consultas
   req.clientId = user.clientId;
   next();
 }
