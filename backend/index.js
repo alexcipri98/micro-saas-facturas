@@ -17,6 +17,7 @@ const authRoutes = require('./routes/auth');
 const clientsRoutes = require('./routes/clients');
 const informesRoutes = require('./routes/informes');
 const invoicesRoutes = require('./routes/invoices');
+const logsRouter = require("./routes/logs");
 
 const app = express();
 
@@ -79,7 +80,9 @@ app.set('trust proxy', 1);
 app.use(express.json({ limit: '200kb' }));
 
 // 📚 Swagger Docs
-setupSwagger(app); // <-- habilita /api/docs
+if (process.env.NODE_ENV !== "production") {
+  setupSwagger(app); // habilita api/docs solo en desarrollo
+}
 
 // 🛠️ API Routes
 app.use('/api/upload', uploadRoutes);
@@ -87,6 +90,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/clients', clientsRoutes);
 app.use('/api/informes', informesRoutes);
 app.use('/api/invoices', invoicesRoutes);
+app.use('/api/logs', logsRouter);
 
 // 🌐 Health check (opcional)
 app.get('/', (req, res) => {
@@ -105,5 +109,4 @@ app.use((err, req, res, next) => {
 const PORT = process.env.PORT || 3001;
 app.listen(PORT, () => {
   console.log(`🚀 Backend running on port ${PORT}`);
-  console.log(`📚 Swagger Docs available at http://localhost:${PORT}/api/docs`);
 });

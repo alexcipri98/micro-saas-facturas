@@ -178,7 +178,6 @@ router.get('/:id/download', authenticateToken, requireSameClientOrAdmin, async (
  *       - bearerAuth: []
  *     parameters:
  *       - in: query
- *         name: clientId
  *         schema:
  *           type: integer
  *         description: Filtrar facturas por ID de cliente
@@ -200,10 +199,18 @@ router.get('/:id/download', authenticateToken, requireSameClientOrAdmin, async (
  */
 router.get('/', authenticateToken, requireSameClientOrAdmin, async (req, res) => {
   try {
-    const filters = {};
+    // ✅ Si NO es admin, clientId es obligatorio
+    if (req.user.role !== "admin") {
+      if (!req.clientId) return res.status(403).json({ error: "Client context missing" });
+    }
 
-    if (req.user.role !== 'admin') {
-      filters.clientId = req.clientId;
+    const filters = {
+      ...(req.user.role !== "admin" ? { clientId: req.clientId } : {}),
+      ...(req.query.tipo ? { tipo: req.query.tipo } : {}),
+    };
+
+    if (req.query.tipo) {
+      filters.tipo = req.query.tipo;
     }
 
     if (req.query.tipo) {
@@ -246,16 +253,17 @@ router.get('/', authenticateToken, requireSameClientOrAdmin, async (req, res) =>
  *       404:
  *         description: Factura no encontrada
  */
-router.get('/:id', authenticateToken, async (req, res) => {
-  const id = parseInt(req.params.id, 10);
-  try {
-    const invoice = await prisma.invoice.findUnique({ where: { id } });
-    if (!invoice) return res.status(404).json({ error: 'Invoice not found' });
-    res.json(invoice);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Failed to fetch invoice' });
+router.get("/:id", authenticateToken, requireSameClientOrAdmin, async (req, res) => {
+  const id = Number(req.params.id);
+
+  const invoice = await prisma.invoice.findUnique({ where: { id } });
+  if (!invoice) return res.status(404).json({ error: "Invoice not found" });
+
+  if (req.user.role !== "admin" && invoice.clientId !== req.clientId) {
+    return res.status(403).json({ error: "No autorizado" });
   }
+
+  res.json(invoice);
 });
 
 /**
@@ -298,8 +306,8 @@ router.post('/', express.json(), authenticateToken, async (req, res) => {
     } = req.body;
 
     // 1️⃣ Resolver el cliente
-    const resolvedClientId = clientId ? parseInt(clientId, 10) : req.clientId;
-
+    const resolvedClientId = req.clientId;
+  
     if (!resolvedClientId) {
       return res.status(400).json({ error: 'clientId requerido.' });
     }

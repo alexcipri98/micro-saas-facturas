@@ -41,6 +41,51 @@ router.get('/', authenticateToken, requireSameClientOrAdmin, async (req, res) =>
   }
 });
 
+// =======================
+// 👤 CLIENTE ACTUAL (JWT)
+// =======================
+router.get("/me", authenticateToken, async (req, res) => {
+  try {
+    if (!req.clientId) {
+      return res.status(403).json({ error: "User has no associated client" });
+    }
+
+    const client = await prisma.client.findUnique({
+      where: { id: req.clientId },
+    });
+
+    if (!client) {
+      return res.status(404).json({ error: "Client not found" });
+    }
+
+    res.json(client);
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: "Failed to fetch client" });
+  }
+});
+
+router.post(
+  "/me/close",
+  authenticateToken,
+  async (req, res) => {
+    try {
+      await prisma.client.update({
+        where: { id: req.clientId },
+        data: {
+          subscriptionStatus: "CANCELED",
+          canceledAt: new Date(),
+        },
+      });
+
+      res.json({ message: "Cuenta cerrada correctamente" });
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: "No se pudo cerrar la cuenta" });
+    }
+  }
+);
+
 /**
  * @swagger
  * /clients/{id}:
@@ -63,17 +108,31 @@ router.get('/', authenticateToken, requireSameClientOrAdmin, async (req, res) =>
  *       404:
  *         description: Cliente no encontrado
  */
-router.get('/:id', async (req, res) => {
-  const id = parseInt(req.params.id, 10);
-  try {
-    const client = await prisma.client.findUnique({ where: { id } });
-    if (!client) return res.status(404).json({ error: 'Client not found' });
-    res.json(client);
-  } catch (err) {
-    console.error(err);
-    res.status(500).json({ error: 'Failed to fetch client' });
+router.get(
+  '/:id',
+  authenticateToken,
+  requireSameClientOrAdmin,
+  async (req, res) => {
+    try {
+      const clientId =
+        req.user.role === "admin"
+          ? Number(req.params.id)
+          : req.clientId;
+
+      const client = await prisma.client.findUnique({
+        where: { id: clientId }
+      });
+      if (!client) {
+        return res.status(404).json({ error: 'Client not found' });
+      }
+
+      res.json(client);
+    } catch (err) {
+      console.error(err);
+      res.status(500).json({ error: 'Failed to fetch client' });
+    }
   }
-});
+);
 
 /**
  * @swagger
@@ -157,9 +216,15 @@ router.post('/', express.json(), async (req, res) => {
  *         description: Cliente no encontrado
  */
 router.put('/:id', express.json(), async (req, res) => {
-  const id = parseInt(req.params.id, 10);
   try {
-    const client = await prisma.client.update({ where: { id }, data: req.body });
+    const clientId =
+      req.user.role === "admin"
+        ? Number(req.params.id)
+        : req.clientId;
+    const client = await prisma.client.update({
+      where: { id: clientId },
+      data: req.body
+    });
     res.json(client);
   } catch (err) {
     console.error(err);
@@ -173,6 +238,8 @@ router.put('/:id', express.json(), async (req, res) => {
  *   post:
  *     summary: Cerrar cuenta (cancelar suscripción)
  *     description: >
+ *       Usuarios normales: el cliente se obtiene del JWT (el parámetro `id` se ignora)
+ *       Admins: el parámetro `id` indica el cliente a consultar
  *       Cancela la cuenta del cliente.  
  *       Se detienen los cobros y el usuario no podrá acceder,
  *       pero los datos se conservan.
@@ -194,11 +261,14 @@ router.put('/:id', express.json(), async (req, res) => {
  *         description: Cliente no encontrado
  */
 router.post("/:id/close", authenticateToken, requireSameClientOrAdmin, async (req, res) => {
-  const id = Number(req.params.id);
-
   try {
+    const clientId =
+      req.user.role === "admin"
+        ? Number(req.params.id)
+        : req.clientId;
+
     await prisma.client.update({
-      where: { id },
+      where: { id: clientId },
       data: {
         subscriptionStatus: "CANCELED",
         canceledAt: new Date(),
@@ -218,6 +288,8 @@ router.post("/:id/close", authenticateToken, requireSameClientOrAdmin, async (re
  *   delete:
  *     summary: Eliminar cliente definitivamente
  *     description: >
+ *       Usuarios normales: el cliente se obtiene del JWT (el parámetro `id` se ignora)
+ *       Admins: el parámetro `id` indica el cliente a consultar
  *       Elimina de forma permanente la cuenta del cliente.
  *       Acción irreversible (GDPR).
  *     tags: [Clients]

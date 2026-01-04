@@ -93,6 +93,20 @@ model UsageLog {
   @@index([createdAt], map: "idx_usagelog_createdAt")
 }
 
+model FrontendLog {
+  id        Int      @id @default(autoincrement())
+  level     String
+  message   String
+  stack     String?
+  url       String?
+  userAgent String?
+  metadata  Json?
+  createdAt DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([createdAt], map: "frontendlog_createdat_idx")
+  @@index([level], map: "frontendlog_level_idx")
+}
+
 enum PlanType {
   FREE_TRIAL
   BASIC

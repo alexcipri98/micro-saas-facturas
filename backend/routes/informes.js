@@ -67,7 +67,10 @@ router.get('/report', authenticateToken, requireSameClientOrAdmin, async (req, r
     };
 
     // Si no es admin, solo ve sus facturas
-    if (req.user.role !== 'admin') {
+    if (req.user.role !== "admin") {
+      if (!req.clientId) {
+        return res.status(403).json({ error: "Client context missing" });
+      }
       where.clientId = req.clientId;
     }
 
@@ -158,9 +161,18 @@ router.get('/export', authenticateToken, requireSameClientOrAdmin, async (req, r
       where.fecha = { gte: new Date(from), lte: new Date(to) };
     }
     if (tipo) where.tipo = tipo;
-    if (req.user.role !== 'admin') {
+    if (req.user.role !== "admin") {
+      if (!req.clientId) {
+        return res.status(403).json({ error: "Client context missing" });
+      }
       where.clientId = req.clientId;
     }
+
+    console.log("🧠 AUTH CONTEXT", {
+      userId: req.user?.id,
+      userRole: req.user?.role,
+      clientId: req.clientId,
+    });
 
     const invoices = await prisma.invoice.findMany({
       where,
@@ -184,7 +196,6 @@ router.get('/export', authenticateToken, requireSameClientOrAdmin, async (req, r
       { header: 'IVA', key: 'iva', width: 10 },
       { header: 'Moneda', key: 'moneda', width: 10 },
       { header: 'Tipo', key: 'tipo', width: 10 },
-      { header: 'Cliente ID', key: 'clientId', width: 12 },
     ];
 
     // Añadir filas
@@ -193,11 +204,10 @@ router.get('/export', authenticateToken, requireSameClientOrAdmin, async (req, r
         proveedor: inv.proveedor || '',
         numeroFactura: inv.numeroFactura || '',
         fecha: inv.fecha ? format(new Date(inv.fecha), 'yyyy-MM-dd') : '',
-        importeTotal: inv.importeTotal || '',
-        iva: inv.iva || '',
+        importeTotal: inv.importeTotal !== null ? Number(inv.importeTotal) : null,
+        iva: inv.iva !== null ? Number(inv.iva) : null,
         moneda: inv.moneda || 'EUR',
         tipo: inv.tipo || 'gasto',
-        clientId: inv.clientId || '',
       });
     });
 
@@ -264,7 +274,12 @@ router.get('/export/modelo', authenticateToken, requireSameClientOrAdmin, async 
 
     const where = {};
     if (from && to) where.fecha = { gte: new Date(from), lte: new Date(to) };
-    if (req.user.role !== 'admin') where.clientId = req.clientId;
+    if (req.user.role !== "admin") {
+      if (!req.clientId) {
+        return res.status(403).json({ error: "Client context missing" });
+      }
+      where.clientId = req.clientId;
+    }
 
     const invoices = await prisma.invoice.findMany({ where });
 
@@ -387,7 +402,13 @@ router.get("/export/guia-303", authenticateToken, requireSameClientOrAdmin, asyn
     }
 
     const where = { fecha: { gte: new Date(from), lte: new Date(to) } };
-    if (req.user.role !== "admin") where.clientId = req.clientId;
+
+    if (req.user.role !== "admin") {
+      if (!req.clientId) {
+        return res.status(403).json({ error: "Client context missing" });
+      }
+      where.clientId = req.clientId;
+    }
 
     const invoices = await prisma.invoice.findMany({ where });
     if (!invoices.length) {
@@ -514,7 +535,12 @@ router.get("/export/guia-130", authenticateToken, requireSameClientOrAdmin, asyn
     }
 
     const where = { fecha: { gte: new Date(from), lte: new Date(to) } };
-    if (req.user.role !== "admin") where.clientId = req.clientId;
+    if (req.user.role !== "admin") {
+      if (!req.clientId) {
+        return res.status(403).json({ error: "Client context missing" });
+      }
+      where.clientId = req.clientId;
+    }
 
     const invoices = await prisma.invoice.findMany({ where });
     if (!invoices.length) {
@@ -638,7 +664,12 @@ router.get("/export/guia-111", authenticateToken, requireSameClientOrAdmin, asyn
     }
 
     const where = { fecha: { gte: new Date(from), lte: new Date(to) } };
-    if (req.user.role !== "admin") where.clientId = req.clientId;
+    if (req.user.role !== "admin") {
+      if (!req.clientId) {
+        return res.status(403).json({ error: "Client context missing" });
+      }
+      where.clientId = req.clientId;
+    }
 
     const invoices = await prisma.invoice.findMany({ where });
     if (!invoices.length) {
