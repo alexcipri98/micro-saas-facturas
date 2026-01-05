@@ -113,6 +113,8 @@ async function uploadHandler(req, res) {
   }
 
   try {
+    const isLambda = !req.user;
+
     console.log(`📂 Processing file: ${req.file.originalname}`);
 
     const clientEmail = req.body.clientEmail?.toLowerCase();
