@@ -5,6 +5,13 @@
  * The original file is uploaded to AWS S3 and removed from local storage.
  */
 
+const PLAN_LIMITS = {
+  FREE_TRIAL: 1,
+  BASIC: 50,
+  PREMIUM: 200,
+  UNLIMITED: Infinity,
+};
+
 const express = require('express');
 const path = require('path');
 const fs = require('fs');
@@ -15,6 +22,7 @@ const { parseInvoiceWithLLM } = require('../utils/llmParser');
 const { saveInvoice } = require('../services/invoiceService');
 const { uploadFileToS3 } = require('../services/s3Service');
 const { authenticateToken, requireSameClientOrAdmin } = require('../middleware/auth');
+const { sendPlanLimitReachedEmail } = require('../services/emailService');
 const lambdaAuth = require('../middleware/lambdaAuth');
 
 const router = express.Router();
@@ -118,6 +126,43 @@ async function uploadHandler(req, res) {
       where: { email: clientEmail },
     });
 
+    // 🚫 Validar límite de facturas por plan (mensual)
+    const plan = client.plan || 'FREE_TRIAL';
+    const limit = PLAN_LIMITS[plan] ?? 0;
+
+    if (limit !== Infinity) {
+      const now = new Date();
+      const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+
+      const invoiceCount = await prisma.invoice.count({
+        where: {
+          clientId: client.id,
+          createdAt: { gte: startOfMonth },
+        },
+      });
+
+      if (invoiceCount >= limit) {
+        if (isLambda) {
+          await sendPlanLimitReachedEmail(
+            client.email,
+            client.name || client.alias,
+            plan,
+            limit,
+            invoiceCount
+          );
+        }
+
+        return res.status(403).json({
+          error: 'PLAN_LIMIT_REACHED',
+          message:
+            'Has alcanzado el límite de facturas de tu plan. Actualiza tu suscripción para continuar.',
+          plan,
+          limit,
+          current: invoiceCount,
+        });
+      }
+    }
+
     if (!client || client.deletedAt) {
       return res.status(403).json({
         message: 'Cliente no encontrado o cuenta cerrada.',
@@ -126,11 +171,21 @@ async function uploadHandler(req, res) {
 
     console.log(`🏢 Cliente: ${client.name} (${client.email})`);
 
-    if (
+   if (
       client.plan === 'FREE_TRIAL' &&
       client.trialEndsAt &&
       new Date(client.trialEndsAt) < new Date()
     ) {
+      if (isLambda) {
+        await sendPlanLimitReachedEmail(
+          client.email,
+          client.name || client.alias,
+          'FREE_TRIAL',
+          0,
+          0
+        );
+      }
+
       return res.status(403).json({
         error: 'TRIAL_EXPIRED',
         message:
