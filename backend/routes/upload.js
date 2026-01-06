@@ -6,7 +6,7 @@
  */
 
 const PLAN_LIMITS = {
-  FREE_TRIAL: 1,
+  FREE_TRIAL: 20,
   BASIC: 50,
   PREMIUM: 200,
   UNLIMITED: Infinity,
